@@ -1,0 +1,70 @@
+services:
+  # --- PostgreSQL Database ---
+  postgres:
+    container_name: devlogger-postgres
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: pg
+      POSTGRES_PASSWORD: pgpass
+      POSTGRES_DB: devlogger
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pg -d devlogger"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- Neo4j Graph Database (Optional Knowledge Graph) ---
+  neo4j:
+    container_name: devlogger-neo4j
+    image: neo4j:5-community
+    restart: unless-stopped
+    ports:
+      - "7474:7474" # HTTP Browser
+      - "7687:7687" # Bolt Protocol
+    environment:
+      NEO4J_AUTH: neo4j/neo4jpass
+      NEO4J_PLUGINS: '["apoc"]'
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- DevLogger Next.js Web Application ---
+  app:
+    container_name: devlogger-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://pg:pgpass@postgres:5432/devlogger
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: neo4j
+      NEO4J_PASSWORD: neo4jpass
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    name: devlogger_postgres_data
+  neo4j_data:
+    name: devlogger_neo4j_data
+  neo4j_logs:
+    name: devlogger_neo4j_logs

@@ -1,0 +1,154 @@
+import { prisma } from "@/lib/prisma";
+import { embedText } from "@/lib/ai/client";
+import { syncRepo, syncWorkItem } from "@/server/services/graph.service";
+import type {
+  ItemSource,
+  WorkItemStatus,
+  WorkItemType,
+} from "@/generated/prisma/enums";
+
+export interface SyncedRepoInput {
+  userId: string;
+  source: ItemSource;
+  externalId: string;
+  name: string;
+  description?: string | null;
+  url?: string | null;
+}
+
+export interface SyncedWorkItemInput {
+  userId: string;
+  source: ItemSource;
+  externalRef: string;
+  title: string;
+  description?: string | null;
+  url?: string | null;
+  type: WorkItemType;
+  status: WorkItemStatus;
+  repoId?: string | null;
+  projectName?: string | null;
+  adoState?: string | null;
+  adoType?: string | null;
+  iterationPath?: string | null;
+  areaPath?: string | null;
+  priority?: number | null;
+  adoTags?: string[];
+}
+
+/** Idempotent upsert of an imported repo, mirrored into the knowledge graph. */
+export async function upsertSyncedRepo(input: SyncedRepoInput) {
+  const existing = await prisma.repo.findFirst({
+    where: {
+      userId: input.userId,
+      OR: [
+        { source: input.source, externalId: input.externalId },
+        { name: input.name },
+      ],
+    },
+  });
+
+  const repo = existing
+    ? await prisma.repo.update({
+        where: { id: existing.id },
+        data: {
+          name: input.name,
+          description: input.description ?? existing.description,
+          url: input.url ?? existing.url,
+          source: input.source,
+          externalId: input.externalId,
+        },
+      })
+    : await prisma.repo.create({
+        data: {
+          userId: input.userId,
+          name: input.name,
+          description: input.description ?? null,
+          url: input.url ?? null,
+          source: input.source,
+          externalId: input.externalId,
+        },
+      });
+
+  await syncRepo({ id: repo.id, userId: input.userId, name: repo.name });
+  return repo;
+}
+
+/**
+ * Idempotent upsert of an imported work item (user story / bug / task).
+ * The title + description context is embedded for semantic search, but only
+ * re-embedded when the content actually changed.
+ */
+export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
+  const existing = await prisma.workItem.findUnique({
+    where: {
+      userId_source_externalRef: {
+        userId: input.userId,
+        source: input.source,
+        externalRef: input.externalRef,
+      },
+    },
+  });
+
+  const contentChanged =
+    !existing ||
+    existing.title !== input.title ||
+    (existing.description ?? "") !== (input.description ?? "");
+
+  const embedding = contentChanged
+    ? await embedText(`${input.title}\n\n${input.description ?? ""}`)
+    : undefined;
+
+  const data = {
+    title: input.title,
+    description: input.description ?? null,
+    url: input.url ?? null,
+    type: input.type,
+    status: input.status,
+    repoId: input.repoId ?? existing?.repoId ?? null,
+    projectName: input.projectName ?? existing?.projectName ?? null,
+    adoState: input.adoState ?? existing?.adoState ?? null,
+    adoType: input.adoType ?? existing?.adoType ?? null,
+    iterationPath: input.iterationPath ?? existing?.iterationPath ?? null,
+    areaPath: input.areaPath ?? existing?.areaPath ?? null,
+    priority: input.priority ?? existing?.priority ?? null,
+    adoTags: input.adoTags ?? existing?.adoTags ?? [],
+    ...(embedding !== undefined ? { embedding } : {}),
+  };
+
+  const item = existing
+    ? await prisma.workItem.update({ where: { id: existing.id }, data })
+    : await prisma.workItem.create({
+        data: {
+          ...data,
+          userId: input.userId,
+          source: input.source,
+          externalRef: input.externalRef,
+        },
+      });
+
+  await syncWorkItem({
+    id: item.id,
+    userId: input.userId,
+    repoId: item.repoId,
+    title: item.title,
+    type: item.type,
+    status: item.status,
+  });
+
+  return item;
+}
+
+/** Strip HTML tags (ADO descriptions are HTML) down to readable text. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

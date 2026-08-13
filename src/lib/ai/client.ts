@@ -1,0 +1,95 @@
+import OpenAI from "openai";
+import {
+  getDefaultProvider,
+  resolveChatModel,
+  resolveEmbeddingModel,
+  type ModelProfile,
+} from "@/lib/ai/models";
+
+const clientCache = new Map<string, OpenAI>();
+
+function cacheKey(profile: ModelProfile): string {
+  const provider = getDefaultProvider();
+  const baseUrl = profile.baseUrl ?? provider?.baseUrl ?? "default";
+  const apiKey = profile.apiKey ?? provider?.apiKey ?? "";
+  return `${baseUrl}::${apiKey.slice(0, 8)}`;
+}
+
+function getClientForProfile(profile: ModelProfile): OpenAI | null {
+  const provider = getDefaultProvider();
+  const apiKey = profile.apiKey ?? provider?.apiKey;
+  if (!apiKey) return null;
+
+  const key = cacheKey(profile);
+  if (!clientCache.has(key)) {
+    clientCache.set(
+      key,
+      new OpenAI({
+        apiKey,
+        baseURL: profile.baseUrl ?? provider?.baseUrl,
+      })
+    );
+  }
+  return clientCache.get(key)!;
+}
+
+export interface ChatOptions {
+  modelId?: string;
+  temperature?: number;
+}
+
+export interface EmbedOptions {
+  modelId?: string;
+}
+
+/** Embed text for semantic search. Returns [] when embeddings are unavailable. */
+export async function embedText(
+  text: string,
+  options: EmbedOptions = {}
+): Promise<number[]> {
+  const profile = resolveEmbeddingModel(options.modelId);
+  if (!profile) return [];
+
+  const client = getClientForProfile(profile);
+  if (!client) return [];
+
+  try {
+    const response = await client.embeddings.create({
+      model: profile.model,
+      input: text.slice(0, 8000),
+    });
+    return response.data[0]?.embedding ?? [];
+  } catch (error) {
+    console.warn(`[ai] embedding failed (${profile.model}):`, error);
+    return [];
+  }
+}
+
+export async function chatCompletion(
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  options: ChatOptions = {}
+): Promise<{ content: string; model: string; modelId: string }> {
+  const profile = resolveChatModel(options.modelId);
+  if (!profile) {
+    throw new Error(
+      "No chat model configured. Set OPENAI_API_KEY (or LITELLM_API_KEY) and OPENAI_CHAT_MODEL / LLM_CHAT_MODELS."
+    );
+  }
+
+  const client = getClientForProfile(profile);
+  if (!client) {
+    throw new Error("LLM provider credentials are missing.");
+  }
+
+  const response = await client.chat.completions.create({
+    model: profile.model,
+    messages,
+    temperature: options.temperature ?? 0.2,
+  });
+
+  return {
+    content: response.choices[0]?.message?.content ?? "",
+    model: profile.model,
+    modelId: profile.id,
+  };
+}
