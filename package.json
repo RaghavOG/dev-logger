@@ -2,15 +2,23 @@
   "name": "dev-logger",
   "version": "0.1.0",
   "private": true,
+  "description": "DevLogger — Enterprise Engineering Intelligence Platform, Daily Work Journal & Knowledge Graph",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:clean": "rm -rf .next && next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "openapi": "tsx scripts/generate-openapi.ts",
+    "generate:openapi": "tsx scripts/generate-openapi.ts",
     "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "db:check": "tsx scripts/check-db.ts",
     "mcp": "tsx src/mcp/index.ts"
   },
   "dependencies": {

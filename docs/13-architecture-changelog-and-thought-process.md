@@ -1,0 +1,143 @@
+# Engineering Overview, Architecture & Thought Process
+
+This document provides a comprehensive summary of all systems, features, and UI/UX architectures implemented in **DevLogger**, along with the engineering thought process, technical trade-offs, and rationale behind each decision.
+
+---
+
+## 1. Product Vision & Positioning
+
+### Shift to Internal Enterprise Engineering Platform
+* **Context**: Initially, DevLogger was framed as a generic personal/open-source developer logger.
+* **Evolution**: Repositioned into an **Enterprise Engineering Intelligence Platform & Collective Memory Hub** built for corporate engineering squads.
+* **Core Problem Solved**:
+  1. **Tribal Knowledge Loss**: When engineers switch teams or leave the company, their mental model and context disappear. DevLogger automatically indexes daily work logs, commits, PRs, and tickets into a persistent **Neo4j Knowledge Graph** and **PostgreSQL (pgvector) RAG** index.
+  2. **Standup & Review Overhead**: Engineers waste time manually reconstructing what they did for daily standups and quarterly performance appraisals. DevLogger automates both in 1 click.
+  3. **AI Pair Programming Context**: Cursor, VS Code, and Claude Desktop can query institutional memory directly using the **Model Context Protocol (MCP)**.
+
+---
+
+## 2. Core Modules & Thought Process
+
+```mermaid
+graph TD
+    A[Daily Work Logger] -->|Auto-Vectorize & Sync| B[(Postgres pgvector)]
+    A -->|Entity Ingestion| C[(Neo4j Bolt Graph)]
+    D[Azure DevOps & GitHub] -->|OAuth Sync| A
+    B --> E[Ask AI Dual RAG Engine]
+    C --> F[Interactive Knowledge Graph]
+    A --> G[Morning Standup Generator]
+    A --> H[1-Click Appraisal Exporter]
+    B & C & A --> I[MCP Server for IDEs]
+```
+
+### A. Bespoke Enterprise Homepage (`/`)
+* **Thought Process & Rationale**:
+  - Generic SaaS landing pages with purple gradients, biscuit badges, and fake bento boxes feel uninspired and unsuited for an internal engineering platform.
+  - Built a **clean, precision-engineered command deck** with high-contrast typography, deep slate/obsidian dark mode, and an interactive 5-module engine simulator (*Ask AI RAG*, *Daily Logging*, *Neo4j Graph*, *Appraisal Exporter*, *MCP Server*).
+  - Emphasizes enterprise SSO (Microsoft Entra ID / GitHub Enterprise), VPC security, and zero external data exposure.
+  - Streamlined routing: the homepage resides at `/`, while the internal logger is at `/today` with quick keyboard shortcuts (`⌘K` $\rightarrow$ `G T`).
+
+---
+
+### B. Daily Work Logger (`/today`)
+* **Features Built**:
+  - **Draft Auto-Persistence**: Automatically saves unsubmitted text into `localStorage` (`devlogger-log-draft`) on every keystroke and restores it on page reload, ensuring no lost work.
+  - **Inline Entity Autocomplete (`@` and `#`)**: Live popover listening for `@` (synced repositories) and `#` (Azure DevOps work items, tags).
+  - **1-Click Quick Date Switcher**: Fast pills (`[ Today ]`, `[ Yesterday ]`) enabling retrospective logging without opening date modals.
+  - **Live Velocity Metrics**: Word and character counter in the composer toolbar.
+  - **Keyboard Accelerators**: `⌘+Enter` to submit.
+
+---
+
+### C. 365-Day Activity & Velocity Heatmap (`/stats`)
+* **Thought Process & Bug Fix**:
+  - *Problem*: In 365-day mode, the 52-week grid container was expanding wider than the viewport, creating an annoying horizontal scrollbar on the entire page when the sidebar was open.
+  - *Solution*:
+    1. Isolated horizontal scrolling (`overflow-x-auto max-w-full scrollbar-thin`) strictly to the calendar container inside the card.
+    2. Added `w-full max-w-full overflow-x-hidden` to parent view wrappers.
+    3. Auto-scrolls to the rightmost edge (today's date) on mount so recent activity is immediately visible while allowing smooth scrolling backward through the year.
+  - *UI Upgrades*: Added aligned month headers (`Jan`, `Feb`, `Mar`...), weekday row indicators (`Mon`, `Wed`, `Fri`), and streak badges (`🔥 Current` & `· Best`).
+
+---
+
+### D. Model Context Protocol (MCP Server & API Keys)
+* **Thought Process & Architecture**:
+  - *Problem*: Exposing direct database connection strings (`DATABASE_URL`, `NEO4J_URI`) to client IDEs is a major security risk for enterprise setups.
+  - *Solution*:
+    1. Built a dedicated HTTP API endpoint layer (`/api/mcp`) authenticated via **SHA-256 hashed API Keys** (`dl_live_...`).
+    2. Built the MCP stdio server in `src/mcp/index.ts` containing **14 production tools**:
+       - `devlogger_get_logs`, `devlogger_search`, `devlogger_ask_ai`, `devlogger_query_graph`
+       - `devlogger_log_work`, `devlogger_update_log`, `devlogger_delete_log`
+       - `devlogger_create_note`, `devlogger_list_notes`, `devlogger_get_standup`
+       - `devlogger_list_work_items`, `devlogger_sync_ado`, `devlogger_list_repos`, `devlogger_get_stats`
+    3. Added **API Key Management** (`/mcp`) for creating, copying, and revoking scoped keys with instant SHA-256 verification.
+
+---
+
+### E. 1-Click Appraisal & Performance Review Packet Exporter (`/appraisal`)
+* **Thought Process**:
+  - Writing self-appraisals and promotion documents is notoriously painful. Engineers forget what they shipped 6 months ago.
+  - Aggregates an entire quarter (`Q1`, `Q2`, `Q3`, `Q4`) or Full Year of work items, merged features, bug fixes, and resolved blockers.
+  - Generates:
+    - Executive contribution summary and key metrics.
+    - Verified list of delivered user stories and fixed bugs.
+    - Resolved blockers and architectural contributions.
+  - Supports **Copy Markdown**, **Download `.md`**, and **1-Click Print to PDF** (`@media print` CSS layout).
+
+---
+
+### F. Morning Standup Generator (`/standup`)
+* **Features**:
+  - Aggregates yesterday's completed logs, today's active logs, and open ADO tickets.
+  - Multi-format switcher: **Visual Section Cards**, **Slack Format**, **Markdown**, and **Plain Text**.
+  - Dedicated **"Copy Plain Text"** and **"Copy Markdown"** buttons with instant toast feedback.
+
+---
+
+### G. Knowledge Graph Floating HUD Island (`/graph`)
+* **Features**:
+  - Interactive force-directed graph connecting `Developer → Repo → WorkItem → LogEntry → Note → Tag`.
+  - Floating HUD control island with live node search, camera centering, repository filtering, physics toggles (particle flow, label visibility), and canvas zoom presets.
+
+---
+
+### H. Global Toast & Micro-Interaction System
+* **Features**:
+  - Glassmorphic toast provider with animated icons (`success`, `info`, `error`), auto-dismiss timer, and manual dismiss button.
+  - Theme persistence: theme preferences (`dark` / `light`) are saved in `localStorage` and read via an inline blocking `<head>` script to eliminate theme flashing on page refresh.
+  - SSR Hydration Stabilization: Unified sidebar DOM elements and added `suppressHydrationWarning` on `<body>` to prevent browser extension injection mismatches.
+
+---
+
+## 3. Route Map & Keyboard Navigation
+
+| Route | Purpose | Keybinding |
+| :--- | :--- | :--- |
+| `/` | Enterprise Platform Homepage & Capability Simulator | — |
+| `/today` | Daily Work Logger & Work Item Linker | `G T` |
+| `/dashboard` | High-Level Velocity & Activity Recap | `G D` |
+| `/standup` | Morning Standup Generator (Slack/Markdown) | `G U` |
+| `/appraisal` | 1-Click Quarterly Appraisal / Promotion Exporter | `G P` |
+| `/stats` | 365-Day Activity Heatmap & Velocity Analytics | `G V` |
+| `/graph` | Neo4j Knowledge Graph & Floating HUD Controls | `G G` |
+| `/ask` | AI Dual RAG Chat with Citation Sources | `G A` |
+| `/search` | Global Semantic & Dense Vector Search | `G S` |
+| `/work` | Azure DevOps & GitHub Work Item Board | `G W` |
+| `/repos` | Synced Repositories & Workload Insights | `G R` |
+| `/mcp` | Model Context Protocol Tools & API Key Manager | `G M` |
+| `/settings` | Integrations, SSO & Preferences | `G ,` |
+| `Global` | Open Command Palette | `⌘K` / `Ctrl+K` |
+| `Global` | Toggle Sidebar Collapse | `⌘B` / `Ctrl+B` |
+
+---
+
+## 4. Key Architectural Fixes & Quality Safeguards
+
+1. **Self-Healing Prisma Client (`src/lib/prisma.ts`)**:
+   - Added prototype property checks (`"apiKey" in globalForPrisma.prisma`) to ensure hot-reloads never cache stale Prisma client instances lacking newly generated models.
+2. **Strict Isolated Calendar Scrolling (`src/components/activity-heatmap.tsx`)**:
+   - Contained wide 52-week layout inside an isolated sub-container (`overflow-x-auto max-w-full`) preventing viewport horizontal overflow.
+3. **Hydration Uniformity (`src/components/app-sidebar.tsx`)**:
+   - Unified the Brand logo into a single consistent `<Link>` element across collapsed and expanded states, guaranteeing 100% server/client HTML parity.
+4. **TypeScript Safety**:
+   - Complete project type-checking verified with `npx tsc --noEmit` ($\rightarrow$ 0 errors).

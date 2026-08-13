@@ -5,6 +5,13 @@ AI query layer. This folder documents everything: what it does, how it is
 built (frontend and backend), and — importantly — *why* it is built this way,
 including the reference patterns taken from the `ai-cortex` project.
 
+> **MANDATORY DOCUMENTATION RULE FOR ALL AGENTS & DEVELOPERS:**
+> Whenever you build, ship, or modify ANY feature, you MUST immediately document:
+> 1. **What was built** (feature name, endpoints, components).
+> 2. **Key files modified / created**.
+> 3. **Why it was built this way** (the engineering thought process, trade-offs, and design rationale).
+> Record these in both `docs/13-architecture-changelog-and-thought-process.md` and the appropriate `docs/phases/` file.
+
 ## Contents
 
 | Doc | What it covers |
@@ -22,6 +29,9 @@ including the reference patterns taken from the `ai-cortex` project.
 | [10-decisions.md](./10-decisions.md) | ADR-style log of every significant design decision and its rationale |
 | [11-multi-llm.md](./11-multi-llm.md) | Multi-model registry, LiteLLM, provider aliases, model picker |
 | [12-conversations.md](./12-conversations.md) | Persistent chat threads, message storage, follow-ups |
+| [13-architecture-changelog-and-thought-process.md](./13-architecture-changelog-and-thought-process.md) | **Complete system architecture, features built, and engineering thought process** |
+| [API_REFERENCE_SUMMARY.md](./API_REFERENCE_SUMMARY.md) | **API Reference (Short Summary)** — Quick cheat-sheet of all 21 REST endpoints |
+| [API_SPECIFICATION_DETAILED.md](./API_SPECIFICATION_DETAILED.md) | **Detailed API Specification** — Complete schemas, side-effects, auth, and external APIs |
 
 ## Build phases (timeline & roadmap)
 

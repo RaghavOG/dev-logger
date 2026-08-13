@@ -1,0 +1,428 @@
+{
+  "info": {
+    "_postman_id": "devlogger-api-collection-v1",
+    "name": "DevLogger Enterprise API Collection",
+    "description": "Complete Postman & Bruno collection for DevLogger Enterprise Engineering Hub. Supports Session Cookie and x-api-key authentication.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "dl_live_your_api_key_here",
+      "type": "string"
+    },
+    {
+      "key": "logId",
+      "value": "sample_log_id",
+      "type": "string"
+    },
+    {
+      "key": "noteId",
+      "value": "sample_note_id",
+      "type": "string"
+    },
+    {
+      "key": "repoId",
+      "value": "sample_repo_id",
+      "type": "string"
+    },
+    {
+      "key": "keyId",
+      "value": "sample_key_id",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & API Keys",
+      "item": [
+        {
+          "name": "List API Keys",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/keys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "keys"]
+            },
+            "description": "Lists all active API keys for the authenticated user."
+          }
+        },
+        {
+          "name": "Create API Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cursor IDE Dev Key\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/keys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "keys"]
+            },
+            "description": "Generates a new SHA-256 hashed API key (plaintext key returned only once)."
+          }
+        },
+        {
+          "name": "Revoke API Key",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/keys/{{keyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "keys", "{{keyId}}"]
+            },
+            "description": "Immediately revokes an API key."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Work Logs",
+      "item": [
+        {
+          "name": "List Work Logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/logs?repoId=&from=2026-01-01&to=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "logs"],
+              "query": [
+                { "key": "repoId", "value": "" },
+                { "key": "from", "value": "2026-01-01" },
+                { "key": "to", "value": "2026-12-31" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Work Log",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Resolved redis connection pool timeout during load spike in auth-service #10840\",\n  \"date\": \"2026-08-14\",\n  \"tags\": [\"performance\", \"redis\", \"bugfix\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/logs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "logs"]
+            }
+          }
+        },
+        {
+          "name": "Get Log by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/logs/{{logId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "logs", "{{logId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Work Log",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Updated: Resolved redis timeout with 10s exponential backoff pool #10840\",\n  \"tags\": [\"performance\", \"redis\", \"security\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/logs/{{logId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "logs", "{{logId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Work Log",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/logs/{{logId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "logs", "{{logId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Notes & Architectural RFCs",
+      "item": [
+        {
+          "name": "List Notes",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notes"]
+            }
+          }
+        },
+        {
+          "name": "Create Note",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Authentication Token Rotation RFC\",\n  \"content\": \"## Architecture\\nEvery 15 minutes, access tokens rotate using sliding refresh window.\",\n  \"tags\": [\"architecture\", \"rfc\", \"auth\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notes"]
+            }
+          }
+        },
+        {
+          "name": "Get Note by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notes/{{noteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notes", "{{noteId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. AI RAG, Search & Graph",
+      "item": [
+        {
+          "name": "Ask AI RAG (Dual Retrieval)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How did we resolve redis connection pool timeouts?\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/query",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "query"]
+            }
+          }
+        },
+        {
+          "name": "Global Semantic Search",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=redis+timeout&limit=15",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                { "key": "q", "value": "redis timeout" },
+                { "key": "limit", "value": "15" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Knowledge Graph (Neo4j)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/graph?limit=150",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "graph"],
+              "query": [
+                { "key": "limit", "value": "150" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Autocomplete Lookup",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/autocomplete?type=repo&q=auth",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "autocomplete"],
+              "query": [
+                { "key": "type", "value": "repo" },
+                { "key": "q", "value": "auth" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Standups & Appraisals",
+      "item": [
+        {
+          "name": "Get Morning Standup",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/standup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "standup"]
+            }
+          }
+        },
+        {
+          "name": "Get Appraisal Packet (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/appraisal?year=2026&quarter=Q1&format=json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "appraisal"],
+              "query": [
+                { "key": "year", "value": "2026" },
+                { "key": "quarter", "value": "Q1" },
+                { "key": "format", "value": "json" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download Appraisal Packet (Markdown)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/appraisal?year=2026&quarter=Q1&format=markdown",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "appraisal"],
+              "query": [
+                { "key": "year", "value": "2026" },
+                { "key": "quarter", "value": "Q1" },
+                { "key": "format", "value": "markdown" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Analytics & Integrations",
+      "item": [
+        {
+          "name": "Dashboard Stats & Activity",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Engagement Streaks & Velocity",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/engagement",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "engagement"]
+            }
+          }
+        },
+        {
+          "name": "System Health & Diagnostics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          }
+        },
+        {
+          "name": "Available LLM Models",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/models",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "models"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
