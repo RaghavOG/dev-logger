@@ -57,6 +57,19 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M8.2 7.2l7.3 0.5M7.2 8.2l3.6 7.6M16.8 10.2l-3.4 5.8" strokeLinecap="round" />
     </svg>
   ),
+  "/stats": (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
+      <path d="M18 20V10M12 20V4M6 20v-6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  "/mcp": (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0 text-accent">
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <circle cx="9" cy="9" r="1.5" fill="currentColor" />
+      <circle cx="15" cy="9" r="1.5" fill="currentColor" />
+      <path d="M8 15h8M9 2v2M15 2v2" strokeLinecap="round" />
+    </svg>
+  ),
   "/settings": (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <circle cx="12" cy="12" r="3" />
@@ -71,9 +84,11 @@ const LINKS = [
   { href: "/work", label: "My Work" },
   { href: "/standup", label: "Standup" },
   { href: "/repos", label: "Repos" },
+  { href: "/stats", label: "Stats & Velocity" },
   { href: "/search", label: "Search" },
   { href: "/ask", label: "Ask" },
   { href: "/graph", label: "Graph" },
+  { href: "/mcp", label: "MCP Server", badge: "AI" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -84,7 +99,8 @@ export function NavLinks({ collapsed = false }: { collapsed?: boolean }) {
 
   return (
     <nav className="flex flex-col gap-1">
-      {LINKS.map(({ href, label }) => {
+      {LINKS.map((link) => {
+        const { href, label } = link;
         const active =
           href === "/" ? pathname === "/" : pathname.startsWith(href);
         const showNudge = href === "/" && needsLogToday;
@@ -116,6 +132,11 @@ export function NavLinks({ collapsed = false }: { collapsed?: boolean }) {
               {ICONS[href]}
             </span>
             {!collapsed && <span className="truncate">{label}</span>}
+            {!collapsed && "badge" in link && link.badge && (
+              <span className="ml-auto rounded border border-accent/30 bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] font-bold text-accent">
+                {link.badge}
+              </span>
+            )}
             {showNudge && (
               <span
                 className={`${

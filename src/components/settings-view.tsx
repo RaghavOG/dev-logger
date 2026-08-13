@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import { SyncButton } from "@/components/sync-button";
+import { ApiKeysManager } from "@/components/api-keys-manager";
 import type { AdoStatusDto, IntegrationStatusDto, ModelsResponseDto } from "@/types/api";
 
 export function SettingsView() {
@@ -127,6 +128,8 @@ export function SettingsView() {
           </a>
         </div>
       </section>
+
+      <ApiKeysManager />
     </div>
   );
 }

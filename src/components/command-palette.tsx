@@ -169,6 +169,21 @@ export function CommandPalette() {
       },
     },
     {
+      id: "nav-stats",
+      title: "Stats & Engineering Velocity (Heatmap)",
+      category: "Navigation",
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+          <path d="M18 20V10M12 20V4M6 20v-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+      shortcut: "G V",
+      action: () => {
+        router.push("/stats");
+        setOpen(false);
+      },
+    },
+    {
       id: "nav-search",
       title: "Global Semantic Search",
       category: "Navigation",
@@ -180,6 +195,24 @@ export function CommandPalette() {
       ),
       action: () => {
         router.push("/search");
+        setOpen(false);
+      },
+    },
+    {
+      id: "nav-mcp",
+      title: "MCP Server Integration (Cursor / Claude / VS Code)",
+      category: "Navigation",
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 text-accent">
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <circle cx="9" cy="9" r="1.5" fill="currentColor" />
+          <circle cx="15" cy="9" r="1.5" fill="currentColor" />
+          <path d="M8 15h8M9 2v2M15 2v2" strokeLinecap="round" />
+        </svg>
+      ),
+      shortcut: "G M",
+      action: () => {
+        router.push("/mcp");
         setOpen(false);
       },
     },

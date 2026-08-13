@@ -10,6 +10,7 @@ import { TodayHeader } from "@/components/today-header";
 import { AdoWorkItemLinker } from "@/components/ado-work-item-linker";
 import { useEngagement } from "@/components/engagement-provider";
 import { useToast } from "@/components/toast-provider";
+import { MentionAutocomplete } from "@/components/mention-autocomplete";
 
 const today = () => format(new Date(), "yyyy-MM-dd");
 const LAST_REPO_KEY = "devlogger-last-repo";
@@ -467,15 +468,36 @@ function LogComposer({
         ))}
       </div>
 
-      <textarea
-        ref={textareaRef}
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="What did you work on? One sentence is enough…"
-        rows={2}
-        className="input resize-y text-base"
-      />
+      <div className="relative">
+        <textarea
+          ref={textareaRef}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="What did you work on? (Type @ for repo, # for ADO story/tag, [[ for note)…"
+          rows={2}
+          className="input resize-y text-base"
+        />
+
+        <MentionAutocomplete
+          textareaRef={textareaRef}
+          text={content}
+          onTextChange={setContent}
+          onSelectRepo={(id) => setRepoId(id)}
+          onSelectWorkItem={(id) => {
+            setWorkItemId(id);
+            setShowAdvanced(true);
+          }}
+          onAddTag={(tag) => {
+            setTags((prev) => {
+              const list = prev ? prev.split(",").map((t) => t.trim()) : [];
+              if (!list.includes(tag)) list.push(tag);
+              return list.join(", ");
+            });
+            setShowAdvanced(true);
+          }}
+        />
+      </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <select

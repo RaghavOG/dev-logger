@@ -22,7 +22,7 @@ export interface DashboardStats {
 }
 
 export async function getDashboardStats(userId: string): Promise<DashboardStats> {
-  const since = subDays(new Date(), 30);
+  const since = subDays(new Date(), 365);
 
   const [logs, repos, workItems, notes, recentLogs, dailyCounts, repoCounts] =
     await Promise.all([
@@ -43,7 +43,7 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
         WHERE "userId" = ${userId} AND date >= ${since}
         GROUP BY date
         ORDER BY date DESC
-        LIMIT 30
+        LIMIT 365
       `,
       prisma.logEntry.groupBy({
         by: ["repoId"],

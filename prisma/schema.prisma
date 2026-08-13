@@ -23,6 +23,7 @@ model User {
   logs      LogEntry[]
   notes     Note[]
   conversations Conversation[]
+  apiKeys   ApiKey[]
 }
 
 model Account {
@@ -208,4 +209,18 @@ model Note {
   repo Repo? @relation(fields: [repoId], references: [id], onDelete: SetNull)
 
   @@index([userId, repoId])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String    @default("Default Key")
+  keyHash    String    @unique
+  keyPrefix  String    // e.g. "dl_live_ab12..."
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

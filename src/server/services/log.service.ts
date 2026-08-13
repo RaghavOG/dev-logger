@@ -3,6 +3,8 @@ import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { embedText } from "@/lib/ai/client";
 import { removeGraphNode, syncLogEntry } from "@/server/services/graph.service";
+import { getAdoAuth } from "@/lib/ado/client";
+import { fetchAndUpsertAdoWorkItem } from "@/server/services/sync/azure-devops";
 
 export const createLogSchema = z.object({
   content: z.string().trim().min(1).max(5000),
@@ -42,7 +44,7 @@ export async function listLogs(userId: string, filter: ListLogsFilter = {}) {
     take: filter.limit ?? 200,
     include: {
       repo: { select: { id: true, name: true } },
-      workItem: { select: { id: true, title: true, type: true, status: true } },
+      workItem: { select: { id: true, title: true, type: true, status: true, externalRef: true } },
     },
     omit: { embedding: true },
   });
@@ -52,6 +54,39 @@ export async function createLog(
   userId: string,
   input: z.infer<typeof createLogSchema>
 ) {
+  let resolvedWorkItemId: string | null = input.workItemId || null;
+
+  // Handle ADO item that was selected live from autocomplete (e.g. "ado-12345")
+  if (resolvedWorkItemId?.startsWith("ado-")) {
+    const adoIdStr = resolvedWorkItemId.replace("ado-", "");
+    const adoNum = Number(adoIdStr);
+    if (!Number.isNaN(adoNum)) {
+      try {
+        const auth = await getAdoAuth(userId);
+        if (auth) {
+          const item = await fetchAndUpsertAdoWorkItem(auth, userId, adoNum);
+          if (item) resolvedWorkItemId = item.id;
+        }
+      } catch (err) {
+        console.error("Failed to auto-ingest ADO work item during log creation:", err);
+      }
+    }
+  }
+
+  // Auto-detect #(\d{4,}) in content if no workItemId was explicitly set
+  if (!resolvedWorkItemId) {
+    const match = input.content.match(/#(\d{4,})/);
+    if (match) {
+      const storyRef = match[1];
+      const existing = await prisma.workItem.findFirst({
+        where: { userId, externalRef: storyRef },
+      });
+      if (existing) {
+        resolvedWorkItemId = existing.id;
+      }
+    }
+  }
+
   const embedding = await embedText(input.content);
 
   const log = await prisma.logEntry.create({
@@ -60,13 +95,13 @@ export async function createLog(
       content: input.content,
       date: new Date(input.date),
       repoId: input.repoId || null,
-      workItemId: input.workItemId || null,
+      workItemId: resolvedWorkItemId,
       tags: input.tags.map((t) => t.toLowerCase()),
       embedding,
     },
     include: {
       repo: { select: { id: true, name: true } },
-      workItem: { select: { id: true, title: true, type: true, status: true } },
+      workItem: { select: { id: true, title: true, type: true, status: true, externalRef: true } },
     },
     omit: { embedding: true },
   });
@@ -99,28 +134,17 @@ export async function updateLog(
   const log = await prisma.logEntry.update({
     where: { id },
     data: {
-      ...(input.content !== undefined ? { content: input.content } : {}),
-      ...(input.date !== undefined ? { date: new Date(input.date) } : {}),
-      ...(input.repoId !== undefined ? { repoId: input.repoId || null } : {}),
-      ...(input.workItemId !== undefined
-        ? { workItemId: input.workItemId || null }
-        : {}),
-      ...(input.tags !== undefined
-        ? { tags: input.tags.map((t) => t.toLowerCase()) }
-        : {}),
-      ...(embedding !== undefined ? { embedding } : {}),
+      content: input.content,
+      date: input.date ? new Date(input.date) : undefined,
+      repoId: input.repoId !== undefined ? input.repoId || null : undefined,
+      workItemId:
+        input.workItemId !== undefined ? input.workItemId || null : undefined,
+      tags: input.tags ? input.tags.map((t) => t.toLowerCase()) : undefined,
+      embedding,
     },
     include: {
       repo: { select: { id: true, name: true } },
-      workItem: {
-        select: {
-          id: true,
-          title: true,
-          type: true,
-          status: true,
-          externalRef: true,
-        },
-      },
+      workItem: { select: { id: true, title: true, type: true, status: true, externalRef: true } },
     },
     omit: { embedding: true },
   });
@@ -139,6 +163,10 @@ export async function updateLog(
 }
 
 export async function deleteLog(userId: string, id: string) {
-  await prisma.logEntry.deleteMany({ where: { id, userId } });
+  const existing = await prisma.logEntry.findFirst({ where: { id, userId } });
+  if (!existing) return false;
+
+  await prisma.logEntry.delete({ where: { id } });
   await removeGraphNode("LogEntry", id);
+  return true;
 }

@@ -45,8 +45,33 @@ export function DashboardView() {
   const maxActivity = Math.max(...stats.activityByDay.map((d) => d.count), 1);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <DashboardEngagementBanner />
+
+      {/* Quick link banner to detailed Stats & Heatmap */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 card p-4 bg-surface/80 border-border-soft hover:border-accent/40 transition-all">
+        <div className="flex items-center gap-3">
+          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              365-Day Contribution Heatmap & Velocity
+            </h3>
+            <p className="text-xs text-muted">
+              View your interactive activity grid, streaks, and repository breakdown.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/stats"
+          className="btn-secondary py-1.5 px-3 text-xs shrink-0 flex items-center gap-1.5 hover:text-accent"
+        >
+          <span>Open Full Heatmap</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5">
+            <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </Link>
+      </div>
+
       <WeeklyRecapCard />
 
       <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -56,7 +81,7 @@ export function DashboardView() {
           label="Work items"
           value={stats.totals.workItems}
           sub={`${stats.totals.openWorkItems} open · ${stats.totals.doneWorkItems} done`}
-          href="/repos"
+          href="/work"
         />
         <StatCard label="Notes" value={stats.totals.notes} href="/repos" />
       </div>
@@ -65,12 +90,17 @@ export function DashboardView() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card p-5">
-          <h2 className="mb-4 text-sm font-semibold">Activity (last 30 days)</h2>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Activity (last 30 days)</h2>
+            <Link href="/stats" className="text-xs text-accent hover:underline">
+              View full year →
+            </Link>
+          </div>
           {stats.activityByDay.length === 0 ? (
             <p className="text-sm text-muted">No activity yet.</p>
           ) : (
             <div className="flex h-32 items-end gap-1">
-              {[...stats.activityByDay].reverse().map((d) => (
+              {[...stats.activityByDay].slice(0, 30).reverse().map((d) => (
                 <div
                   key={d.date}
                   className="group relative flex-1"
@@ -148,10 +178,15 @@ function StatCard({
   href: string;
 }) {
   return (
-    <Link href={href} className="card card-hover p-5">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
-      {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
+    <Link
+      href={href}
+      className="card card-hover flex flex-col justify-between p-5 transition-all"
+    >
+      <span className="text-xs font-medium text-muted">{label}</span>
+      <div className="mt-2 flex items-baseline gap-2">
+        <span className="text-3xl font-bold tracking-tight">{value}</span>
+        {sub && <span className="text-xs text-muted">{sub}</span>}
+      </div>
     </Link>
   );
 }
@@ -167,17 +202,19 @@ function TypeBar({
   color: string;
   total: number;
 }) {
-  const pct = total > 0 ? (count / total) * 100 : 0;
+  const percent = total > 0 ? Math.round((count / total) * 100) : 0;
   return (
-    <div>
-      <div className="mb-1 flex justify-between text-xs">
-        <span>{label}</span>
-        <span className="text-muted">{count}</span>
+    <div className="flex flex-col gap-1">
+      <div className="flex justify-between text-xs">
+        <span className="text-muted">{label}</span>
+        <span className="font-medium">
+          {count} ({percent}%)
+        </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
         <div
-          className={`h-full rounded-full ${color} transition-all duration-500`}
-          style={{ width: `${pct}%` }}
+          className={`h-full rounded-full ${color}`}
+          style={{ width: `${percent}%` }}
         />
       </div>
     </div>

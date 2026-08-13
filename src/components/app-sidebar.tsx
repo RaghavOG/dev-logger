@@ -213,7 +213,7 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
 
       {/* Main Content Area — dynamically adjusts margin based on sidebar state */}
       <main
-        className={`animate-fade-up min-h-screen flex-1 p-4 pt-18 transition-all duration-300 ease-in-out md:p-8 md:pt-8 ${
+        className={`animate-fade-up min-h-screen min-w-0 max-w-full overflow-x-hidden flex-1 p-4 pt-18 transition-all duration-300 ease-in-out md:p-8 md:pt-8 ${
           collapsed ? "md:ml-[72px]" : "md:ml-60"
         }`}
       >

@@ -36,6 +36,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyTheme = (t: Theme) => {
+    if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.setAttribute("data-theme", t);
     if (t === "light") {
@@ -49,7 +50,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
-    localStorage.setItem("devlogger-theme", newTheme);
+    try {
+      localStorage.setItem("devlogger-theme", newTheme);
+      document.cookie = `devlogger-theme=${newTheme}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch (e) {
+      console.warn("Could not save theme to storage:", e);
+    }
     applyTheme(newTheme);
   };
 
