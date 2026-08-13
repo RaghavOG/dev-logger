@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ApiKeysManager } from "@/components/api-keys-manager";
+import { useToast } from "@/components/toast-provider";
 
 interface ToolItem {
   name: string;
@@ -113,6 +114,7 @@ const MCP_TOOLS: ToolItem[] = [
 ];
 
 export function McpView() {
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<"remote" | "cursor_local" | "vscode_local" | "claude_local">("remote");
   const [copied, setCopied] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
@@ -177,6 +179,7 @@ export function McpView() {
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopied(id);
+    showToast("Configuration copied to clipboard!", "success");
     setTimeout(() => setCopied(null), 2000);
   };
 

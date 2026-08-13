@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { api } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 import type { AppraisalPacket } from "@/server/services/appraisal.service";
 
 export function AppraisalView() {
+  const { showToast } = useToast();
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState<number>(currentYear);
   const [quarter, setQuarter] = useState<"Q1" | "Q2" | "Q3" | "Q4" | "FULL">("Q1");
@@ -34,6 +36,7 @@ export function AppraisalView() {
     if (!packet) return;
     navigator.clipboard.writeText(packet.markdown);
     setCopied(true);
+    showToast("Appraisal review packet copied as Markdown!", "success");
     setTimeout(() => setCopied(false), 2000);
   };
 

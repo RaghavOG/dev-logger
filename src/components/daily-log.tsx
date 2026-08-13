@@ -330,6 +330,21 @@ function LogComposer({
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(Boolean(initialWorkItemId));
 
+  // Auto-restore draft from localStorage
+  useEffect(() => {
+    const draft = localStorage.getItem("devlogger-log-draft");
+    if (draft && !content) setContent(draft);
+  }, []);
+
+  // Auto-save draft on change
+  useEffect(() => {
+    if (content) {
+      localStorage.setItem("devlogger-log-draft", content);
+    } else {
+      localStorage.removeItem("devlogger-log-draft");
+    }
+  }, [content]);
+
   useEffect(() => {
     const saved = localStorage.getItem(LAST_REPO_KEY);
     if (saved && repos.some((r) => r.id === saved)) setRepoId(saved);
@@ -355,6 +370,13 @@ function LogComposer({
   }, []);
 
   const repoItems = workItems.filter((w) => !repoId || w.repoId === repoId);
+  const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
+
+  const setRelativeDate = (offset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    setDate(format(d, "yyyy-MM-dd"));
+  };
 
   const applyStarter = (text: string) => {
     setContent((c) => (c ? c : text));
@@ -499,14 +521,36 @@ function LogComposer({
         />
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {/* Date Selector Pills */}
+        <div className="flex items-center rounded-lg border border-border-soft bg-surface-2 p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setDate(today())}
+            className={`rounded px-2 py-1 font-medium transition-colors ${
+              date === today() ? "bg-surface text-accent font-semibold shadow-sm" : "text-muted hover:text-foreground"
+            }`}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => setRelativeDate(-1)}
+            className={`rounded px-2 py-1 font-medium transition-colors ${
+              date !== today() ? "bg-surface text-accent font-semibold shadow-sm" : "text-muted hover:text-foreground"
+            }`}
+          >
+            Yesterday
+          </button>
+        </div>
+
         <select
           value={repoId}
           onChange={(e) => {
             setRepoId(e.target.value);
             setWorkItemId("");
           }}
-          className="input w-auto min-w-[140px] text-sm"
+          className="input w-auto min-w-[140px] text-xs py-1.5"
         >
           <option value="">Repo (optional)</option>
           {repos.map((r) => (
@@ -519,19 +563,24 @@ function LogComposer({
         <button
           type="button"
           onClick={() => setShowAdvanced((s) => !s)}
-          className="btn-ghost text-xs"
+          className="btn-ghost text-xs py-1 px-2.5"
         >
           {showAdvanced ? "Less options" : "More options"}
         </button>
 
-        <div className="ml-auto flex items-center gap-2">
-          <span className="hidden text-[10px] text-muted sm:inline">
+        <div className="ml-auto flex items-center gap-3">
+          {wordCount > 0 && (
+            <span className="text-[11px] font-mono text-muted hidden sm:inline">
+              {wordCount} {wordCount === 1 ? "word" : "words"}
+            </span>
+          )}
+          <span className="hidden text-[10px] font-mono text-muted sm:inline rounded bg-surface-2 px-1.5 py-0.5 border border-border-soft">
             ⌘+Enter
           </span>
           <button
             onClick={submit}
             disabled={submitting || !content.trim()}
-            className="btn-primary"
+            className="btn-primary py-1.5 px-3.5 text-xs"
           >
             {submitting ? "Saving…" : "Log it"}
           </button>
