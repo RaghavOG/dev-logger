@@ -6,7 +6,7 @@ import { useEngagement } from "@/components/engagement-provider";
 
 const ICONS: Record<string, React.ReactNode> = {
   "/dashboard": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <rect x="3" y="3" width="7" height="7" rx="1" />
       <rect x="14" y="3" width="7" height="7" rx="1" />
       <rect x="3" y="14" width="7" height="7" rx="1" />
@@ -14,43 +14,43 @@ const ICONS: Record<string, React.ReactNode> = {
     </svg>
   ),
   "/": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <rect x="3" y="5" width="18" height="16" rx="2" />
       <path d="M3 9h18M8 3v4M16 3v4" strokeLinecap="round" />
     </svg>
   ),
   "/work": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <rect x="3" y="4" width="7" height="16" rx="1" />
       <rect x="14" y="4" width="7" height="10" rx="1" />
       <rect x="14" y="17" width="7" height="3" rx="0.5" />
     </svg>
   ),
   "/standup": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <path d="M8 6h8M8 10h8M8 14h5" strokeLinecap="round" />
       <rect x="4" y="4" width="16" height="16" rx="2" />
     </svg>
   ),
   "/repos": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" strokeLinejoin="round" />
     </svg>
   ),
   "/search": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <circle cx="11" cy="11" r="7" />
       <path d="M20 20l-3-3" strokeLinecap="round" />
     </svg>
   ),
   "/ask": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z" strokeLinejoin="round" />
       <path d="M12 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" fill="currentColor" stroke="none" />
     </svg>
   ),
   "/graph": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <circle cx="6" cy="6" r="2.5" />
       <circle cx="18" cy="8" r="2.5" />
       <circle cx="12" cy="18" r="2.5" />
@@ -58,7 +58,7 @@ const ICONS: Record<string, React.ReactNode> = {
     </svg>
   ),
   "/settings": (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <circle cx="12" cy="12" r="3" />
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" strokeLinecap="round" />
     </svg>
@@ -77,13 +77,13 @@ const LINKS = [
   { href: "/settings", label: "Settings" },
 ];
 
-export function NavLinks() {
+export function NavLinks({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname();
   const { engagement } = useEngagement();
   const needsLogToday = engagement && !engagement.streak.loggedToday;
 
   return (
-    <nav className="flex flex-col gap-0.5">
+    <nav className="flex flex-col gap-1">
       {LINKS.map(({ href, label }) => {
         const active =
           href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -92,10 +92,15 @@ export function NavLinks() {
           <Link
             key={href}
             href={href}
-            className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-200 ${
+            title={collapsed ? label : undefined}
+            className={`group relative flex items-center rounded-lg text-sm transition-all duration-200 ${
+              collapsed
+                ? "justify-center p-2.5"
+                : "gap-3 px-3 py-2"
+            } ${
               active
                 ? "bg-accent-soft font-medium text-accent"
-                : "text-muted hover:translate-x-0.5 hover:bg-surface-2 hover:text-foreground"
+                : "text-muted hover:bg-surface-2 hover:text-foreground"
             }`}
           >
             <span
@@ -110,16 +115,20 @@ export function NavLinks() {
             >
               {ICONS[href]}
             </span>
-            {label}
+            {!collapsed && <span className="truncate">{label}</span>}
             {showNudge && (
               <span
-                className={`ml-auto h-2 w-2 rounded-full ${
-                  engagement.streak.streakAtRisk
+                className={`${
+                  collapsed
+                    ? "absolute right-2 top-2 h-2 w-2"
+                    : "ml-auto h-2 w-2"
+                } rounded-full ${
+                  engagement?.streak.streakAtRisk
                     ? "animate-pulse bg-amber-400"
                     : "bg-accent"
                 }`}
                 title={
-                  engagement.streak.streakAtRisk
+                  engagement?.streak.streakAtRisk
                     ? "Streak at risk — log today"
                     : "Log today"
                 }

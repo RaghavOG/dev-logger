@@ -48,6 +48,15 @@ export default async function SignInPage() {
             </form>
           ))}
         </div>
+
+        <div className="mt-6 border-t border-border-soft pt-4 text-center">
+          <a
+            href="/landing"
+            className="text-xs text-muted transition-colors hover:text-accent"
+          >
+            ← Explore product overview &amp; features
+          </a>
+        </div>
       </div>
     </main>
   );

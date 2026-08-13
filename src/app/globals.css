@@ -1,75 +1,114 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0d12;
-  --surface: #12151d;
-  --surface-2: #191d28;
-  --border: #262b3a;
-  --foreground: #e7e9ee;
-  --muted: #8b93a7;
-  --accent: #6d7cff;
-  --accent-2: #9d6dff;
-  --accent-soft: rgba(109, 124, 255, 0.14);
+  color-scheme: dark;
+  --radius: 0.5rem;
+
+  /* Dark Theme Palette (Default) — deep slate canvas with high-contrast card surfaces */
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --surface: #111827;
+  --surface-2: #1e293b;
+  --surface-3: #334155;
+  --border: #1e293b;
+  --border-soft: #1e293b;
+  --muted: #94a3b8;
+  --muted-foreground: #94a3b8;
+  --accent: #a78bfa;
+  --accent-2: #818cf8;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --accent-glow: rgba(167, 139, 250, 0.25);
   --green: #4ade80;
   --amber: #fbbf24;
   --red: #f87171;
+  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0) 100%);
+  --bg-glow-1: radial-gradient(55rem 40rem at 85% -10%, rgba(167, 139, 250, 0.07), transparent 60%);
+  --bg-glow-2: radial-gradient(45rem 35rem at -10% 110%, rgba(129, 140, 248, 0.05), transparent 60%);
+}
+
+[data-theme="light"], .light {
+  color-scheme: light;
+
+  /* Light Theme Palette — slate canvas behind crisp white cards */
+  --background: #f1f5f9;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #e2e8f0;
+  --border: #e2e8f0;
+  --border-soft: #e2e8f0;
+  --muted: #64748b;
+  --muted-foreground: #64748b;
+  --accent: #7c3aed;
+  --accent-2: #6366f1;
+  --accent-soft: rgba(124, 58, 237, 0.09);
+  --accent-glow: rgba(124, 58, 237, 0.2);
+  --green: #16a34a;
+  --amber: #d97706;
+  --red: #dc2626;
+  --card-gradient: linear-gradient(180deg, rgba(0, 0, 0, 0.01) 0%, rgba(0, 0, 0, 0) 100%);
+  --bg-glow-1: radial-gradient(55rem 40rem at 85% -10%, rgba(124, 58, 237, 0.04), transparent 60%);
+  --bg-glow-2: radial-gradient(45rem 35rem at -10% 110%, rgba(99, 102, 241, 0.03), transparent 60%);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
-  --color-border-soft: var(--border);
+  --color-surface-3: var(--surface-3);
+  --color-border-soft: var(--border-soft);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
   --color-accent-soft: var(--accent-soft);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 html {
   scroll-behavior: smooth;
+  letter-spacing: -0.011em;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 body {
-  background:
-    radial-gradient(60rem 40rem at 85% -10%, rgba(109, 124, 255, 0.07), transparent 60%),
-    radial-gradient(50rem 35rem at -10% 110%, rgba(157, 109, 255, 0.05), transparent 60%),
-    var(--background);
+  background: var(--bg-glow-1), var(--bg-glow-2), var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-::selection {
-  background: var(--accent-soft);
+h1, h2, h3, h4, h5, h6 {
+  letter-spacing: -0.025em;
+  font-weight: 600;
 }
 
-/* ---------- scrollbar ---------- */
+/* ---------- Scrollbar ---------- */
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 8px;
-  border: 2px solid var(--background);
+  background: var(--border-soft);
+  border-radius: var(--radius);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #333a4e;
+  background: var(--muted);
 }
 
-/* ---------- keyframes ---------- */
+/* ---------- Keyframes ---------- */
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -89,7 +128,7 @@ body {
 @keyframes scale-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.98);
   }
   to {
     opacity: 1;
@@ -107,140 +146,161 @@ body {
 }
 
 @keyframes bounce-dot {
-  0%,
-  80%,
-  100% {
+  0%, 80%, 100% {
     transform: translateY(0);
     opacity: 0.4;
   }
   40% {
-    transform: translateY(-5px);
+    transform: translateY(-4px);
     opacity: 1;
   }
 }
 
-@keyframes glow-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(109, 124, 255, 0.25);
-  }
-  50% {
-    box-shadow: 0 0 24px 2px rgba(109, 124, 255, 0.12);
-  }
-}
-
-/* ---------- motion utilities ---------- */
+/* ---------- Motion Utilities ---------- */
 
 .animate-fade-up {
-  animation: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-fade-in {
-  animation: fade-in 0.4s ease both;
+  animation: fade-in 0.25s ease both;
 }
 
 .animate-scale-in {
-  animation: scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: scale-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Staggered entrance for lists: each direct child fades up slightly later. */
 .stagger > * {
-  animation: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .stagger > *:nth-child(1) { animation-delay: 0.02s; }
-.stagger > *:nth-child(2) { animation-delay: 0.06s; }
-.stagger > *:nth-child(3) { animation-delay: 0.1s; }
-.stagger > *:nth-child(4) { animation-delay: 0.14s; }
-.stagger > *:nth-child(5) { animation-delay: 0.18s; }
-.stagger > *:nth-child(6) { animation-delay: 0.22s; }
-.stagger > *:nth-child(7) { animation-delay: 0.26s; }
-.stagger > *:nth-child(8) { animation-delay: 0.3s; }
-.stagger > *:nth-child(9) { animation-delay: 0.34s; }
-.stagger > *:nth-child(10) { animation-delay: 0.38s; }
-.stagger > *:nth-child(n + 11) { animation-delay: 0.42s; }
+.stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.stagger > *:nth-child(3) { animation-delay: 0.08s; }
+.stagger > *:nth-child(4) { animation-delay: 0.11s; }
+.stagger > *:nth-child(5) { animation-delay: 0.14s; }
+.stagger > *:nth-child(6) { animation-delay: 0.17s; }
+.stagger > *:nth-child(n + 7) { animation-delay: 0.2s; }
 
-/* ---------- shared primitives ---------- */
+/* ---------- Modern Component Primitives ---------- */
 
 .card {
-  @apply rounded-xl border border-border-soft;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 40%),
-    var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-soft);
+  background: var(--card-gradient), var(--surface);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
   transition:
-    border-color 0.25s ease,
-    box-shadow 0.25s ease,
-    transform 0.25s ease;
+    border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-hover:hover {
-  border-color: rgba(109, 124, 255, 0.45);
+  border-color: var(--accent);
   box-shadow:
-    0 8px 30px -12px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(109, 124, 255, 0.08);
+    0 8px 24px -8px rgba(0, 0, 0, 0.15),
+    0 0 0 1px var(--accent-soft);
   transform: translateY(-2px);
 }
 
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+
 .input {
-  @apply w-full rounded-lg border border-border-soft bg-surface-2 px-3 py-2 text-sm text-foreground placeholder:text-muted outline-none;
+  @apply w-full border border-border-soft bg-surface-2 px-3 py-2 text-sm text-foreground placeholder:text-muted outline-none;
+  border-radius: var(--radius);
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 .input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(109, 124, 255, 0.15);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50;
+  border-radius: var(--radius);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 4px 16px -6px rgba(109, 124, 255, 0.5);
+  box-shadow: 0 2px 10px -2px var(--accent-glow);
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    filter 0.2s ease;
+    transform 0.12s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
 }
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow: 0 6px 22px -6px rgba(109, 124, 255, 0.65);
+  filter: brightness(1.06);
+  box-shadow: 0 4px 16px -2px var(--accent-glow);
 }
 .btn-primary:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .btn-ghost {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border-soft px-3 py-1.5 text-sm text-muted;
+  @apply inline-flex items-center justify-center gap-2 border border-border-soft px-3 py-1.5 text-sm text-muted;
+  border-radius: var(--radius);
   transition:
-    border-color 0.2s ease,
-    color 0.2s ease,
-    background-color 0.2s ease,
-    transform 0.15s ease;
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.12s ease;
 }
 .btn-ghost:hover {
-  @apply border-accent text-foreground;
-  background: rgba(109, 124, 255, 0.06);
+  border-color: var(--accent);
+  color: var(--foreground);
+  background: var(--accent-soft);
 }
 .btn-ghost:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .badge {
-  @apply inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium;
+  @apply inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium tracking-tight;
 }
 
-/* Shimmering loading placeholder */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: calc(var(--radius) * 0.7);
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  color: var(--muted-foreground);
+}
+
+.hoverable {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.hoverable:hover {
+  background: var(--surface-2);
+}
+
 .skeleton {
-  @apply rounded-lg;
+  border-radius: var(--radius);
   background: linear-gradient(
     100deg,
     var(--surface-2) 40%,
-    #202536 50%,
+    var(--surface-3) 50%,
     var(--surface-2) 60%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
+  animation: shimmer 1.5s linear infinite;
 }
 
-/* Typing indicator dots */
 .typing-dot {
   @apply inline-block h-1.5 w-1.5 rounded-full bg-muted;
   animation: bounce-dot 1.2s infinite ease-in-out;
@@ -252,45 +312,12 @@ body {
   animation-delay: 0.3s;
 }
 
-.glow {
-  animation: glow-pulse 3.5s ease-in-out infinite;
-}
-
-/* Gradient text for headings/brand */
 .text-gradient {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
-/* ---------- accessibility ---------- */
-
-@keyframes success-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.35);
-  }
-  70% {
-    box-shadow: 0 0 0 12px rgba(74, 222, 128, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
-  }
-}
-
-.log-success-pulse {
-  animation: success-pulse 1.2s ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-  html {
-    scroll-behavior: auto;
-  }
+.glow {
+  box-shadow: 0 0 20px -4px var(--accent-glow);
 }

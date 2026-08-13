@@ -3,19 +3,21 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
-  variable: "--font-geist-sans",
+  variable: "--font-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+  variable: "--font-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "DevLogger",
+  title: "DevLogger — Personal Work Journal & Knowledge Graph",
   description:
-    "Log your daily dev work, build a knowledge graph of it, and ask questions later.",
+    "Log daily work in seconds, grow an interactive knowledge graph, and query past engineering context with citation-backed AI.",
 };
 
 export default function RootLayout({
@@ -27,8 +29,11 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col font-sans selection:bg-accent/20">
+        {children}
+      </body>
     </html>
   );
 }
