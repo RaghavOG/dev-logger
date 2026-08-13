@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { NavLinks } from "@/components/nav-links";
 import { NavEngagement } from "@/components/nav-engagement";
 import { ThemeToggle } from "@/components/theme-provider";
@@ -127,25 +128,20 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
 
         {/* Header / Brand */}
         <div className="mb-4 flex items-center px-1 min-h-[36px]">
-          {!collapsed ? (
-            <div className="flex items-center gap-2.5">
-              <div className="glow flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accent-2 text-sm font-bold text-white">
-                DL
-              </div>
-              <span className="font-semibold tracking-tight">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 group w-full"
+            title="DevLogger Home"
+          >
+            <div className="glow flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accent-2 text-sm font-bold text-white group-hover:scale-105 transition-transform">
+              DL
+            </div>
+            {!collapsed && (
+              <span className="font-semibold tracking-tight truncate animate-fade-in">
                 Dev<span className="text-gradient">Logger</span>
               </span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={toggleCollapse}
-              className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accent-2 text-sm font-bold text-white transition-transform hover:scale-105 hover:shadow-lg focus:outline-none"
-              title="Click to expand sidebar (⌘B)"
-            >
-              DL
-            </button>
-          )}
+            )}
+          </Link>
         </div>
 
         {/* Command Palette Trigger */}

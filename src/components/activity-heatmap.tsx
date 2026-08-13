@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useRef, useEffect } from "react";
-import { format, subDays, eachDayOfInterval } from "date-fns";
+import { format, subDays, eachDayOfInterval, isSameMonth } from "date-fns";
 
 interface ActivityDay {
   date: string;
@@ -71,6 +71,25 @@ export function ActivityHeatmap({
     return cols;
   }, [days]);
 
+  // Calculate Month labels for columns
+  const monthLabels = useMemo(() => {
+    const labels: Array<{ index: number; label: string }> = [];
+    let lastMonth = -1;
+
+    weeks.forEach((week, wIdx) => {
+      const firstDay = week[0]?.dateObj;
+      if (firstDay && firstDay.getMonth() !== lastMonth) {
+        lastMonth = firstDay.getMonth();
+        labels.push({
+          index: wIdx,
+          label: format(firstDay, "MMM"),
+        });
+      }
+    });
+
+    return labels;
+  }, [weeks]);
+
   const totalLogs = useMemo(() => {
     return days.reduce((sum, d) => sum + d.count, 0);
   }, [days]);
@@ -87,26 +106,33 @@ export function ActivityHeatmap({
   };
 
   return (
-    <section className="card p-5 w-full min-w-0 max-w-full overflow-hidden">
-      {/* Header with Switcher */}
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border-soft pb-3">
+    <section className="card p-5 w-full min-w-0 max-w-full overflow-hidden space-y-4">
+      {/* Header with Switcher & Quick Streak Stats */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-soft pb-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
           <h2 className="text-sm font-semibold tracking-tight">
             Work Contribution Heatmap
           </h2>
-          <span className="badge bg-surface-2 text-muted">
-            {totalLogs} entries in {range} days
+          <span className="badge bg-surface-2 text-muted font-mono">
+            {totalLogs} entries in {range}d
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          {(currentStreak > 0 || longestStreak > 0) && (
+            <div className="hidden md:flex items-center gap-2 text-xs font-mono text-muted">
+              <span>🔥 Streak: <strong className="text-foreground">{currentStreak}d</strong></span>
+              <span>· Best: <strong className="text-foreground">{longestStreak}d</strong></span>
+            </div>
+          )}
+
           <div className="flex rounded-lg border border-border-soft bg-surface-2 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setRange(90)}
               className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                range === 90 ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground"
+                range === 90 ? "bg-surface text-accent shadow-sm font-semibold" : "text-muted hover:text-foreground"
               }`}
             >
               90 Days
@@ -115,7 +141,7 @@ export function ActivityHeatmap({
               type="button"
               onClick={() => setRange(365)}
               className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                range === 365 ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground"
+                range === 365 ? "bg-surface text-accent shadow-sm font-semibold" : "text-muted hover:text-foreground"
               }`}
             >
               365 Days
@@ -127,29 +153,56 @@ export function ActivityHeatmap({
       {/* Grid Container with isolated horizontal scroll */}
       <div
         ref={scrollRef}
-        className="w-full max-w-full overflow-x-auto overflow-y-hidden pb-3 pt-1 scrollbar-thin"
+        className="w-full max-w-full overflow-x-auto overflow-y-hidden pb-2 pt-1 scrollbar-thin scroll-smooth"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
-        <div className="flex gap-1 min-w-max pr-1">
-          {weeks.map((week, wIdx) => (
-            <div key={wIdx} className="flex flex-col gap-1">
-              {week.map((day) => (
-                <div
-                  key={day.date}
-                  onMouseEnter={() => setHoveredDay({ date: day.date, count: day.count })}
-                  onMouseLeave={() => setHoveredDay(null)}
-                  className={`h-3.5 w-3.5 rounded-[3px] transition-all duration-150 cursor-pointer ${getColorClass(
-                    day.count
-                  )}`}
-                />
+        <div className="flex gap-2 min-w-max pr-1">
+          {/* Weekday indicators on the left */}
+          <div className="flex flex-col gap-1 text-[9px] font-mono text-muted/80 justify-between py-0.5 select-none shrink-0 pr-1">
+            <span className="h-3.5 leading-[14px]">Mon</span>
+            <span className="h-3.5 leading-[14px]">Wed</span>
+            <span className="h-3.5 leading-[14px]">Fri</span>
+          </div>
+
+          {/* Weeks Columns with Month Header Overlay */}
+          <div className="flex flex-col gap-1">
+            {/* Month Labels Strip */}
+            <div className="flex text-[10px] font-mono text-muted mb-1 h-3.5">
+              {weeks.map((week, wIdx) => {
+                const isStartOfMonth =
+                  week[0] &&
+                  (wIdx === 0 || !isSameMonth(week[0].dateObj, weeks[wIdx - 1]?.[0]?.dateObj));
+                return (
+                  <div key={wIdx} className="w-[18px] shrink-0 text-left">
+                    {isStartOfMonth ? format(week[0].dateObj, "MMM") : ""}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Calendar Grid */}
+            <div className="flex gap-1">
+              {weeks.map((week, wIdx) => (
+                <div key={wIdx} className="flex flex-col gap-1">
+                  {week.map((day) => (
+                    <div
+                      key={day.date}
+                      onMouseEnter={() => setHoveredDay({ date: day.date, count: day.count })}
+                      onMouseLeave={() => setHoveredDay(null)}
+                      className={`h-3.5 w-3.5 rounded-[3px] transition-all duration-150 cursor-pointer ${getColorClass(
+                        day.count
+                      )}`}
+                    />
+                  ))}
+                </div>
               ))}
             </div>
-          ))}
+          </div>
         </div>
       </div>
 
       {/* Footer Details & Legend */}
-      <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-muted border-t border-border-soft/60">
+      <div className="mt-2 flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-muted border-t border-border-soft/60">
         <div className="min-h-[20px] font-mono text-[11px] text-foreground">
           {hoveredDay ? (
             <span>
@@ -157,7 +210,7 @@ export function ActivityHeatmap({
             </span>
           ) : (
             <span className="text-muted">
-              {activeDays} active days · {((activeDays / range) * 100).toFixed(0)}% velocity
+              {activeDays} active days · {((activeDays / range) * 100).toFixed(0)}% velocity in {range}d
             </span>
           )}
         </div>

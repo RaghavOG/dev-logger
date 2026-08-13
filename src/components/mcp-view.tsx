@@ -113,49 +113,9 @@ const MCP_TOOLS: ToolItem[] = [
 ];
 
 export function McpView() {
-  const [activeTab, setActiveTab] = useState<"cursor" | "vscode" | "claude" | "remote">("cursor");
+  const [activeTab, setActiveTab] = useState<"remote" | "cursor_local" | "vscode_local" | "claude_local">("remote");
   const [copied, setCopied] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
-
-  const cursorConfig = JSON.stringify(
-    {
-      mcpServers: {
-        devlogger: {
-          command: "npx",
-          args: ["-y", "tsx", "src/mcp/index.ts"],
-          cwd: "/Users/raghavsingla/Desktop/code/dev-logger",
-        },
-      },
-    },
-    null,
-    2
-  );
-
-  const claudeDesktopConfig = JSON.stringify(
-    {
-      mcpServers: {
-        devlogger: {
-          command: "npx",
-          args: ["-y", "tsx", "/Users/raghavsingla/Desktop/code/dev-logger/src/mcp/index.ts"],
-        },
-      },
-    },
-    null,
-    2
-  );
-
-  const vscodeConfig = JSON.stringify(
-    {
-      "mcp.servers": {
-        devlogger: {
-          command: "npx",
-          args: ["-y", "tsx", "${workspaceFolder}/src/mcp/index.ts"],
-        },
-      },
-    },
-    null,
-    2
-  );
 
   const remoteEndpointConfig = JSON.stringify(
     {
@@ -174,6 +134,46 @@ export function McpView() {
     2
   );
 
+  const localCursorConfig = JSON.stringify(
+    {
+      mcpServers: {
+        devlogger: {
+          command: "npx",
+          args: ["-y", "tsx", "src/mcp/index.ts"],
+          cwd: "/Users/raghavsingla/Desktop/code/dev-logger",
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const localVscodeConfig = JSON.stringify(
+    {
+      "mcp.servers": {
+        devlogger: {
+          command: "npx",
+          args: ["-y", "tsx", "${workspaceFolder}/src/mcp/index.ts"],
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const localClaudeConfig = JSON.stringify(
+    {
+      mcpServers: {
+        devlogger: {
+          command: "npx",
+          args: ["-y", "tsx", "/Users/raghavsingla/Desktop/code/dev-logger/src/mcp/index.ts"],
+        },
+      },
+    },
+    null,
+    2
+  );
+
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopied(id);
@@ -183,6 +183,14 @@ export function McpView() {
   const filteredTools = activeCategory === "All"
     ? MCP_TOOLS
     : MCP_TOOLS.filter((t) => t.category === activeCategory);
+
+  const activeSnippet = activeTab === "remote"
+    ? remoteEndpointConfig
+    : activeTab === "cursor_local"
+    ? localCursorConfig
+    : activeTab === "vscode_local"
+    ? localVscodeConfig
+    : localClaudeConfig;
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-8 animate-fade-up">
@@ -198,7 +206,7 @@ export function McpView() {
               Connect DevLogger to your AI IDE
             </h1>
             <p className="text-sm text-muted max-w-2xl leading-relaxed">
-              Give <strong>Cursor</strong>, <strong>Claude Desktop</strong>, <strong>VS Code</strong>, and <strong>Antigravity</strong> instant access to your daily logs, bug fixes, Azure DevOps tickets, and Neo4j knowledge graph without exposing raw database credentials.
+              Give <strong>Cursor</strong>, <strong>Claude Desktop</strong>, <strong>VS Code</strong>, and <strong>Antigravity</strong> instant access to your daily logs, bug fixes, Azure DevOps tickets, and Neo4j knowledge graph.
             </p>
           </div>
 
@@ -219,47 +227,11 @@ export function McpView() {
       <section className="card p-6 min-w-0">
         <div className="flex flex-col gap-3 border-b border-border-soft pb-4 mb-5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base font-semibold tracking-tight">IDE Setup & Client Configs</span>
-              <span className="tag text-[10px] text-accent bg-accent-soft border-accent/30">Zero Secrets Exposed</span>
-            </div>
+            <span className="text-base font-semibold tracking-tight">IDE Setup & Client Configs</span>
             <span className="text-xs text-muted font-mono hidden sm:inline-block">JSON-RPC / stdio</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-xl border border-border-soft bg-surface-2 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setActiveTab("cursor")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "cursor"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              Cursor
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("vscode")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "vscode"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              VS Code
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("claude")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "claude"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              Claude Desktop
-            </button>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 rounded-xl border border-border-soft bg-surface-2 p-1 text-xs">
             <button
               type="button"
               onClick={() => setActiveTab("remote")}
@@ -269,7 +241,40 @@ export function McpView() {
                   : "text-muted hover:text-foreground"
               }`}
             >
-              Remote API Key
+              Remote API (Recommended)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("cursor_local")}
+              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
+                activeTab === "cursor_local"
+                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              Cursor (Local Dev)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("vscode_local")}
+              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
+                activeTab === "vscode_local"
+                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              VS Code (Local Dev)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("claude_local")}
+              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
+                activeTab === "claude_local"
+                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              Claude (Local Dev)
             </button>
           </div>
         </div>
@@ -278,17 +283,14 @@ export function McpView() {
         <div className="relative min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 text-xs text-muted font-mono">
             <span className="truncate">
-              {activeTab === "cursor" && "File: .cursor/mcp.json (in project root)"}
-              {activeTab === "vscode" && "File: .vscode/settings.json or Cline/Continue config"}
-              {activeTab === "claude" && "File: ~/Library/Application Support/Claude/claude_desktop_config.json"}
-              {activeTab === "remote" && "Remote Deployment (Company DevLogger URL + API Key)"}
+              {activeTab === "remote" && "Standard Remote Setup (Endpoint URL + API Key)"}
+              {activeTab === "cursor_local" && "File: .cursor/mcp.json (Local monorepo only)"}
+              {activeTab === "vscode_local" && "File: .vscode/settings.json (Local monorepo only)"}
+              {activeTab === "claude_local" && "File: ~/Library/Application Support/Claude/claude_desktop_config.json"}
             </span>
             <button
               type="button"
-              onClick={() => {
-                const text = activeTab === "cursor" ? cursorConfig : activeTab === "claude" ? claudeDesktopConfig : activeTab === "vscode" ? vscodeConfig : remoteEndpointConfig;
-                copyToClipboard(text, "config-tab");
-              }}
+              onClick={() => copyToClipboard(activeSnippet, "config-tab")}
               className="btn-primary py-1 px-3 text-xs shrink-0 self-start sm:self-auto"
             >
               {copied === "config-tab" ? "Copied to Clipboard! ✓" : "Copy Configuration"}
@@ -296,10 +298,7 @@ export function McpView() {
           </div>
 
           <pre className="rounded-xl border border-border-soft bg-surface-2 p-4 font-mono text-xs text-foreground overflow-x-auto">
-            {activeTab === "cursor" && cursorConfig}
-            {activeTab === "vscode" && vscodeConfig}
-            {activeTab === "claude" && claudeDesktopConfig}
-            {activeTab === "remote" && remoteEndpointConfig}
+            {activeSnippet}
           </pre>
         </div>
       </section>

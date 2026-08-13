@@ -10,8 +10,16 @@ const createClient = () => {
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 // Reuse a single client across hot reloads in dev / lambda invocations on Vercel.
-export const prisma = globalForPrisma.prisma ?? createClient();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+// If the cached instance lacks any generated models (e.g. after schema push), re-instantiate.
+function getClient(): PrismaClient {
+  if (globalForPrisma.prisma && "apiKey" in globalForPrisma.prisma) {
+    return globalForPrisma.prisma;
+  }
+  const client = createClient();
+  if (process.env.NODE_ENV !== "production") {
+    globalForPrisma.prisma = client;
+  }
+  return client;
 }
+
+export const prisma = getClient();

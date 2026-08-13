@@ -54,7 +54,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col font-sans selection:bg-accent/20">
+      <body
+        className="min-h-full flex flex-col font-sans selection:bg-accent/20"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>

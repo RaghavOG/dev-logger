@@ -65,7 +65,7 @@ export function CommandPalette() {
       ),
       shortcut: "G T",
       action: () => {
-        router.push("/");
+        router.push("/today");
         setOpen(false);
       },
     },
@@ -180,6 +180,21 @@ export function CommandPalette() {
       shortcut: "G V",
       action: () => {
         router.push("/stats");
+        setOpen(false);
+      },
+    },
+    {
+      id: "nav-appraisal",
+      title: "1-Click Appraisal / Performance Review Packet",
+      category: "Navigation",
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+          <path d="M12 15l-3 4.5 1.5-6L6 9.5l6-.5 2.5-5.5L17 9l6 .5-4.5 4 1.5 6z" strokeLinejoin="round" />
+        </svg>
+      ),
+      shortcut: "G P",
+      action: () => {
+        router.push("/appraisal");
         setOpen(false);
       },
     },

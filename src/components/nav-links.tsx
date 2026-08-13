@@ -13,7 +13,7 @@ const ICONS: Record<string, React.ReactNode> = {
       <rect x="14" y="14" width="7" height="7" rx="1" />
     </svg>
   ),
-  "/": (
+  "/today": (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <rect x="3" y="5" width="18" height="16" rx="2" />
       <path d="M3 9h18M8 3v4M16 3v4" strokeLinecap="round" />
@@ -62,6 +62,11 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M18 20V10M12 20V4M6 20v-6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
+  "/appraisal": (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
+      <path d="M12 15l-3 4.5 1.5-6L6 9.5l6-.5 2.5-5.5L17 9l6 .5-4.5 4 1.5 6z" strokeLinejoin="round" />
+    </svg>
+  ),
   "/mcp": (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0 text-accent">
       <rect x="4" y="4" width="16" height="16" rx="3" />
@@ -80,11 +85,12 @@ const ICONS: Record<string, React.ReactNode> = {
 
 const LINKS = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/", label: "Today" },
+  { href: "/today", label: "Today" },
   { href: "/work", label: "My Work" },
   { href: "/standup", label: "Standup" },
   { href: "/repos", label: "Repos" },
   { href: "/stats", label: "Stats & Velocity" },
+  { href: "/appraisal", label: "Appraisal Packet" },
   { href: "/search", label: "Search" },
   { href: "/ask", label: "Ask" },
   { href: "/graph", label: "Graph" },
