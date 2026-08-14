@@ -75,6 +75,11 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M8 15h8M9 2v2M15 2v2" strokeLinecap="round" />
     </svg>
   ),
+  "/admin": (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0 text-amber-400">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinejoin="round" />
+    </svg>
+  ),
   "/settings": (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <circle cx="12" cy="12" r="3" />
@@ -83,7 +88,7 @@ const ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
-const LINKS = [
+const BASE_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/today", label: "Today" },
   { href: "/work", label: "My Work" },
@@ -98,27 +103,40 @@ const LINKS = [
   { href: "/settings", label: "Settings" },
 ];
 
-export function NavLinks({ collapsed = false }: { collapsed?: boolean }) {
+export function NavLinks({
+  collapsed = false,
+  userRole = "USER",
+}: {
+  collapsed?: boolean;
+  userRole?: "USER" | "ADMIN" | "SUPER_ADMIN";
+}) {
   const pathname = usePathname();
   const { engagement } = useEngagement();
   const needsLogToday = engagement && !engagement.streak.loggedToday;
 
+  const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+
+  const links = isAdmin
+    ? [
+        ...BASE_LINKS.slice(0, 11),
+        { href: "/admin", label: "Admin & Cost", badge: "🛡️" },
+        ...BASE_LINKS.slice(11),
+      ]
+    : BASE_LINKS;
+
   return (
     <nav className="flex flex-col gap-1">
-      {LINKS.map((link) => {
-        const { href, label } = link;
-        const active =
-          href === "/" ? pathname === "/" : pathname.startsWith(href);
-        const showNudge = href === "/" && needsLogToday;
+      {links.map((link) => {
+        const { href, label, badge } = link as any;
+        const active = pathname.startsWith(href);
+        const showNudge = href === "/today" && needsLogToday;
         return (
           <Link
             key={href}
             href={href}
             title={collapsed ? label : undefined}
             className={`group relative flex items-center rounded-lg text-sm transition-all duration-200 ${
-              collapsed
-                ? "justify-center p-2.5"
-                : "gap-3 px-3 py-2"
+              collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
             } ${
               active
                 ? "bg-accent-soft font-medium text-accent"
@@ -137,29 +155,21 @@ export function NavLinks({ collapsed = false }: { collapsed?: boolean }) {
             >
               {ICONS[href]}
             </span>
-            {!collapsed && <span className="truncate">{label}</span>}
-            {!collapsed && "badge" in link && link.badge && (
-              <span className="ml-auto rounded border border-accent/30 bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] font-bold text-accent">
-                {link.badge}
+            {!collapsed && (
+              <span className="flex flex-1 items-center justify-between truncate">
+                <span className="truncate">{label}</span>
+                {badge && (
+                  <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent uppercase tracking-wider">
+                    {badge}
+                  </span>
+                )}
+                {showNudge && !badge && (
+                  <span
+                    className="h-2 w-2 rounded-full bg-amber-400 animate-pulse"
+                    title="Log today's work to keep your streak"
+                  />
+                )}
               </span>
-            )}
-            {showNudge && (
-              <span
-                className={`${
-                  collapsed
-                    ? "absolute right-2 top-2 h-2 w-2"
-                    : "ml-auto h-2 w-2"
-                } rounded-full ${
-                  engagement?.streak.streakAtRisk
-                    ? "animate-pulse bg-amber-400"
-                    : "bg-accent"
-                }`}
-                title={
-                  engagement?.streak.streakAtRisk
-                    ? "Streak at risk — log today"
-                    : "Log today"
-                }
-              />
             )}
           </Link>
         );

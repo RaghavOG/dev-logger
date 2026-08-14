@@ -7,7 +7,13 @@ datasource db {
   provider = "postgresql"
 }
 
-// ---------- Auth.js models ----------
+// ---------- Auth.js models & RBAC ----------
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
 
 model User {
   id            String    @id @default(cuid())
@@ -16,14 +22,22 @@ model User {
   emailVerified DateTime?
   image         String?
 
-  accounts  Account[]
-  sessions  Session[]
-  repos     Repo[]
-  workItems WorkItem[]
-  logs      LogEntry[]
-  notes     Note[]
+  // RBAC & Quota management
+  role              UserRole @default(USER)
+  monthlyBudgetUsd  Float    @default(10.00) // Monthly LLM spend quota in USD
+  tokenQuotaMonthly Int      @default(500000) // Monthly token quota
+  quotaResetDay     Int      @default(1) // Day of month when quota resets (1-28)
+  isQuotaBlocked    Boolean  @default(false)
+
+  accounts      Account[]
+  sessions      Session[]
+  repos         Repo[]
+  workItems     WorkItem[]
+  logs          LogEntry[]
+  notes         Note[]
   conversations Conversation[]
-  apiKeys   ApiKey[]
+  apiKeys       ApiKey[]
+  llmCallLogs   LlmCallLog[]
 }
 
 model Account {
@@ -93,10 +107,10 @@ model Repo {
   externalId  String?
   createdAt   DateTime   @default(now())
 
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workItems WorkItem[]
-  logs      LogEntry[]
-  notes     Note[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workItems     WorkItem[]
+  logs          LogEntry[]
+  notes         Note[]
   conversations Conversation[]
 
   @@unique([userId, name])
@@ -223,4 +237,42 @@ model ApiKey {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// ---------- LLM Costing, Quota & Admin Models ----------
+
+enum LlmCallStatus {
+  SUCCESS
+  FAILED
+  RATE_LIMITED
+  QUOTA_EXCEEDED
+}
+
+model LlmCallLog {
+  id               String        @id @default(cuid())
+  userId           String
+  model            String        // e.g. "gpt-4o-mini", "text-embedding-3-small", "claude-3-5-sonnet"
+  provider         String        @default("openai") // "openai", "anthropic", "litellm", "ollama"
+  endpoint         String        // e.g. "RAG_QUERY", "EMBEDDING", "STANDUP", "APPRAISAL", "MCP"
+  promptTokens     Int           @default(0)
+  completionTokens Int           @default(0)
+  totalTokens      Int           @default(0)
+  costUsd          Float         @default(0.0) // exact cost calculated in USD
+  latencyMs        Int           @default(0)
+  status           LlmCallStatus @default(SUCCESS)
+  errorMessage     String?
+  metadata         Json?         // additional context (e.g. repoId, conversationId)
+  createdAt        DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([model])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

@@ -18,6 +18,7 @@ view.
 | [07](./phase-07-whats-left-and-next.md) | What's left & recommended next steps | Ongoing |
 | [08](./phase-08-azure-devops.md) | Azure DevOps-first features | Done |
 | [09](./phase-09-mcp-appraisal-openapi-and-enterprise.md) | MCP Server, Appraisal Exporter, OpenAPI & Enterprise Polish | Done |
+| [10](./phase-10-llm-costing-quotas-and-admin-dashboard.md) | LLM Costing, Per-User Quotas & Admin Governance Deck | Done |
 
 ## Current snapshot (August 2026)
 

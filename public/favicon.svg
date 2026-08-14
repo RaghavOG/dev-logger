@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+
+    <!-- Border Glow Gradient -->
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.8" />
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.8" />
+    </linearGradient>
+
+    <!-- Logo Accent Gradient -->
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#818cf8" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+
+    <!-- Neural Glow Filter -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Ambient Shadow -->
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#000000" flood-opacity="0.6" />
+    </filter>
+  </defs>
+
+  <!-- Base Squircle with Shadow -->
+  <rect
+    x="32"
+    y="32"
+    width="448"
+    height="448"
+    rx="112"
+    fill="url(#bgGrad)"
+    stroke="url(#borderGrad)"
+    stroke-width="8"
+    filter="url(#cardShadow)"
+  />
+
+  <!-- Subtle Inner Grid / Tech Geometry -->
+  <path
+    d="M 128 32 L 128 480 M 384 32 L 384 480 M 32 128 L 480 128 M 32 384 L 480 384"
+    stroke="#334155"
+    stroke-width="1.5"
+    stroke-opacity="0.25"
+    stroke-dasharray="6 6"
+  />
+
+  <!-- Center Hexagon / Memory Core Aura -->
+  <circle cx="256" cy="256" r="140" fill="#6366f1" fill-opacity="0.08" filter="url(#glow)" />
+
+  <!-- Stylized Monogram / Terminal Chevron + Neural Graph Branch -->
+  <g filter="url(#glow)">
+    <!-- Terminal Chevron '>' Left Symbol -->
+    <path
+      d="M 140 180 L 220 256 L 140 332"
+      fill="none"
+      stroke="url(#accentGrad)"
+      stroke-width="36"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- DevLogger Vertical Spine & Stem -->
+    <path
+      d="M 276 156 L 276 356"
+      fill="none"
+      stroke="url(#accentGrad)"
+      stroke-width="36"
+      stroke-linecap="round"
+    />
+
+    <!-- Horizontal Connection to Node -->
+    <path
+      d="M 276 356 L 360 356"
+      fill="none"
+      stroke="url(#accentGrad)"
+      stroke-width="36"
+      stroke-linecap="round"
+    />
+
+    <!-- Memory Core Brain / Graph Hub Nodes -->
+    <circle cx="360" cy="180" r="22" fill="#38bdf8" />
+    <circle cx="360" cy="356" r="22" fill="#34d399" />
+    <circle cx="220" cy="256" r="14" fill="#ffffff" />
+
+    <!-- Connecting Bridge Line from Spine to Top Node -->
+    <path
+      d="M 276 180 L 340 180"
+      fill="none"
+      stroke="#38bdf8"
+      stroke-width="24"
+      stroke-linecap="round"
+      stroke-dasharray="4 8"
+    />
+  </g>
+</svg>

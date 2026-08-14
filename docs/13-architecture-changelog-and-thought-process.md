@@ -101,11 +101,19 @@ graph TD
 
 ---
 
-### H. Global Toast & Micro-Interaction System
-* **Features**:
-  - Glassmorphic toast provider with animated icons (`success`, `info`, `error`), auto-dismiss timer, and manual dismiss button.
-  - Theme persistence: theme preferences (`dark` / `light`) are saved in `localStorage` and read via an inline blocking `<head>` script to eliminate theme flashing on page refresh.
-  - SSR Hydration Stabilization: Unified sidebar DOM elements and added `suppressHydrationWarning` on `<body>` to prevent browser extension injection mismatches.
+### I. LLM Costing Engine, Per-User Quota Management & Admin Governance (`/admin`)
+* **Thought Process & Architecture**:
+  - *Problem*: Enterprise engineering teams adopting LLM tooling risk runaway API costs and lack visibility into which developer or model drives consumption.
+  - *Solution*:
+    1. **Three-Tier RBAC**: Introduced `UserRole` (`USER`, `ADMIN`, `SUPER_ADMIN`). Regular engineers have clean, uncluttered access; Admin features are completely hidden from non-admin navigation.
+    2. **Real-time Cost Calculation (`src/lib/llm-pricing.ts`)**: Standardized pricing tables computing exact USD cost per invocation with 6-decimal precision.
+    3. **Pre-Execution Quota Assertion (`src/server/services/quota.service.ts`)**: Fast pre-flight check preventing model invocations if a user's monthly budget or token limit is exhausted (`429 Quota Exceeded`).
+    4. **In-Depth Admin Dashboard (`/admin`)**: 4 comprehensive tabbed views:
+       - **Spend Analytics**: Total org spend ($), token counts, model cost distribution bars, 30-day spend history trend, and top spenders leaderboard.
+       - **User Quotas**: User search and role filter, budget editing modal, role promotion/demotion, instant quota resets, and access blocking.
+       - **Live Audit Stream**: Filterable real-time table of recent LLM invocations with model badge, endpoint tag, token count, cost in USD, latency, and status.
+       - **Pricing Matrix**: Full model pricing rates table.
+    5. **User Personal Quota Transparency (`/settings`)**: Dedicated card showing the engineer's monthly dollar budget, token consumption, percentage utilized progress bars, and billing cycle reset date.
 
 ---
 
@@ -125,7 +133,9 @@ graph TD
 | `/work` | Azure DevOps & GitHub Work Item Board | `G W` |
 | `/repos` | Synced Repositories & Workload Insights | `G R` |
 | `/mcp` | Model Context Protocol Tools & API Key Manager | `G M` |
-| `/settings` | Integrations, SSO & Preferences | `G ,` |
+| `/admin` | LLM Cost Governance, User Quotas & Audit Stream *(Admins only)* | — |
+| `/settings` | Integrations, Personal AI Quota & Preferences | `G ,` |
+| `/api-docs` | Interactive OpenAPI 3.1.0 Swagger Explorer | — |
 | `Global` | Open Command Palette | `⌘K` / `Ctrl+K` |
 | `Global` | Toggle Sidebar Collapse | `⌘B` / `Ctrl+B` |
 

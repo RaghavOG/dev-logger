@@ -6,21 +6,112 @@ import { SyncButton } from "@/components/sync-button";
 import { ApiKeysManager } from "@/components/api-keys-manager";
 import type { AdoStatusDto, IntegrationStatusDto, ModelsResponseDto } from "@/types/api";
 
+interface UserQuotaDto {
+  userId: string;
+  role: string;
+  monthlyBudgetUsd: number;
+  tokenQuotaMonthly: number;
+  isQuotaBlocked: boolean;
+  currentMonthSpendUsd: number;
+  currentMonthTokens: number;
+  totalCallsMonth: number;
+  percentSpendUsed: number;
+  percentTokensUsed: number;
+  isExceeded: boolean;
+  remainingBudgetUsd: number;
+  resetDate: string;
+}
+
 export function SettingsView() {
   const [models, setModels] = useState<ModelsResponseDto | null>(null);
   const [health, setHealth] = useState<{ integrations: IntegrationStatusDto } | null>(null);
   const [ado, setAdo] = useState<AdoStatusDto | null>(null);
+  const [quota, setQuota] = useState<UserQuotaDto | null>(null);
 
   useEffect(() => {
     api<ModelsResponseDto>("/api/models").then(setModels).catch(() => {});
     api<{ integrations: IntegrationStatusDto }>("/api/health").then(setHealth).catch(() => {});
     api<AdoStatusDto>("/api/ado?view=status").then(setAdo).catch(() => {});
+    api<UserQuotaDto>("/api/quota").then(setQuota).catch(() => {});
   }, []);
 
   const integrations = health?.integrations;
 
   return (
     <div className="flex flex-col gap-8">
+      {/* Personal LLM Quota & Usage Card */}
+      {quota && (
+        <section className="card p-5 border border-border-soft bg-surface space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-foreground">Personal AI Quota &amp; Spending</h2>
+                <span className="tag text-[10px] font-mono uppercase">{quota.role}</span>
+              </div>
+              <p className="text-xs text-muted mt-0.5">
+                Billing cycle resets on <strong className="text-foreground font-mono">{quota.resetDate}</strong>
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-muted block">Current Cycle Spend</span>
+              <span className="text-base font-bold text-emerald-400 font-mono">
+                ${quota.currentMonthSpendUsd.toFixed(4)}{" "}
+                <span className="text-xs text-muted font-normal">/ ${quota.monthlyBudgetUsd.toFixed(2)}</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Progress Bars */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="space-y-1.5 bg-surface-2/40 p-3 rounded-lg border border-border-soft">
+              <div className="flex justify-between text-xs font-mono">
+                <span className="text-muted">Dollar Budget</span>
+                <span className="font-semibold text-foreground">{quota.percentSpendUsed}% utilized</span>
+              </div>
+              <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    quota.percentSpendUsed > 90
+                      ? "bg-rose-500"
+                      : quota.percentSpendUsed > 75
+                      ? "bg-amber-500"
+                      : "bg-emerald-500"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(2, quota.percentSpendUsed))}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[10px] text-muted font-mono">
+                <span>${quota.remainingBudgetUsd.toFixed(2)} remaining</span>
+                <span>${quota.monthlyBudgetUsd.toFixed(2)} cap</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 bg-surface-2/40 p-3 rounded-lg border border-border-soft">
+              <div className="flex justify-between text-xs font-mono">
+                <span className="text-muted">Token Consumption</span>
+                <span className="font-semibold text-foreground">{quota.percentTokensUsed}% utilized</span>
+              </div>
+              <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    quota.percentTokensUsed > 90
+                      ? "bg-rose-500"
+                      : quota.percentTokensUsed > 75
+                      ? "bg-amber-500"
+                      : "bg-sky-500"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(2, quota.percentTokensUsed))}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[10px] text-muted font-mono">
+                <span>{quota.currentMonthTokens.toLocaleString()} tokens used</span>
+                <span>{quota.tokenQuotaMonthly.toLocaleString()} cap</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {ado?.configured && (
         <section className="card overflow-hidden p-0">
           <div className="bg-gradient-to-r from-sky-500/10 to-transparent px-5 py-4">

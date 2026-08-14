@@ -53,6 +53,10 @@
       "description": "Daily standup generator and quarterly promotion packets"
     },
     {
+      "name": "Admin & Cost Governance",
+      "description": "Org-wide LLM token spend, budget management & user RBAC"
+    },
+    {
       "name": "Analytics & System",
       "description": "Activity heatmaps, streaks, engagement, and diagnostics"
     }
@@ -758,6 +762,213 @@
         "responses": {
           "201": {
             "description": "Created key details including plaintext token"
+          }
+        }
+      }
+    },
+    "/api/quota": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Get Personal User Quota & Current Month Spend",
+        "description": "Fetches the current user's monthly budget, token limit, current spend, and billing cycle reset date.",
+        "responses": {
+          "200": {
+            "description": "User quota and spend summary"
+          }
+        }
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Get Org-Wide LLM Spend & Token Analytics",
+        "description": "Returns total USD spend, model cost distribution, 30-day daily spend history, and top spending engineers. Requires ADMIN or SUPER_ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Admin overview statistics"
+          }
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "List Managed Users with Roles & Quotas",
+        "description": "Returns paginated list of users, their roles, budgets, and current monthly spend. Requires ADMIN or SUPER_ADMIN.",
+        "responses": {
+          "200": {
+            "description": "List of users with quota details"
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}": {
+      "put": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Update User Role, Budget & Quotas",
+        "description": "Configures monthly budget ($), token cap, role promotion, access blocking, or resets monthly spend. Requires ADMIN or SUPER_ADMIN.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "User ID to update"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "USER",
+                      "ADMIN",
+                      "SUPER_ADMIN"
+                    ]
+                  },
+                  "monthlyBudgetUsd": {
+                    "type": "number"
+                  },
+                  "tokenQuotaMonthly": {
+                    "type": "number"
+                  },
+                  "isQuotaBlocked": {
+                    "type": "boolean"
+                  },
+                  "resetUsage": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user record"
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/usage": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Get Single User Detailed LLM Usage Breakdown",
+        "description": "Returns an engineer's per-model token breakdown, dollar cost, and recent query audit log. Requires ADMIN or SUPER_ADMIN.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "User ID to inspect"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User usage and query breakdown"
+          }
+        }
+      }
+    },
+    "/api/admin/logs": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Live LLM Invocations Audit Log Stream",
+        "description": "Real-time stream of all LLM and embedding calls across the organization with model, tokens, USD cost, latency, and status.",
+        "responses": {
+          "200": {
+            "description": "LLM call logs audit trail"
+          }
+        }
+      }
+    },
+    "/api/admin/logs/export": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Export Full LLM Audit Logs as CSV",
+        "description": "Generates a downloadable CSV export of all token spend and invocations for finance reconciliation. Requires ADMIN or SUPER_ADMIN.",
+        "responses": {
+          "200": {
+            "description": "CSV file content",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings": {
+      "get": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Get Org-Wide AI Governance Policies",
+        "description": "Returns global emergency killswitch status and default new-user quota settings. Requires ADMIN or SUPER_ADMIN.",
+        "responses": {
+          "200": {
+            "description": "System settings map"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin & Cost Governance"
+        ],
+        "summary": "Update Global AI Policies & Emergency Killswitch",
+        "description": "Toggles emergency org-wide LLM killswitch or sets default user quotas. Requires SUPER_ADMIN.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated setting"
           }
         }
       }

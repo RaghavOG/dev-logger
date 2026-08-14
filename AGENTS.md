@@ -36,19 +36,22 @@ src/
 │   │   ├── work/page.tsx           # Azure DevOps & GitHub Work Items (/work)
 │   │   ├── repos/page.tsx          # Tracked Repositories (/repos)
 │   │   ├── mcp/page.tsx            # MCP Tools & API Keys (/mcp)
+│   │   ├── admin/page.tsx          # LLM Cost & User Quotas (/admin)
 │   │   └── settings/page.tsx       # System Settings & Integrations (/settings)
-│   └── api/                        # 21 REST Endpoints
+│   └── api/                        # 25 REST Endpoints (including /api/admin/*)
 ├── components/                     # React 19 UI Components
-├── lib/                            # Prisma, Neo4j, LLM, API client utilities
+├── lib/                            # Prisma, Neo4j, LLM pricing, API client utilities
 ├── server/                         # Server-side business logic & services
-│   ├── services/                   # log, note, repo, appraisal, api-key, etc.
-│   └── auth-helpers.ts             # requireUserId(), session resolution
+│   ├── services/                   # log, note, repo, appraisal, quota, admin, etc.
+│   └── auth-helpers.ts             # requireUserId(), requireAdmin(), session resolution
 └── mcp/                            # Model Context Protocol stdio server
 ```
 
 ---
 
-## 2. Authentication & Authorization
+## 2. Authentication, Authorization & RBAC
+* **Three-Tier RBAC**: `USER` (normal developer), `ADMIN` (team lead / manager), `SUPER_ADMIN` (platform owner).
+* **Role Guards**: Admin endpoints and `/admin` navigation are protected via `requireAdmin()` and `requireSuperAdmin()`. Normal users have zero visibility into administrative controls.
 * **Dual Auth Support**: Every API route validates both NextAuth session cookies (browser) and `x-api-key` / `Authorization: Bearer` headers (MCP IDE clients) using `requireUserId()`.
 * **API Key Format**: `dl_live_<32_random_bytes>`. The database stores the `SHA-256` hash only.
 

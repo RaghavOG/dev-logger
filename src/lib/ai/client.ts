@@ -42,6 +42,15 @@ export interface EmbedOptions {
   modelId?: string;
 }
 
+export interface ChatResponse {
+  content: string;
+  model: string;
+  modelId: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
 /** Embed text for semantic search. Returns [] when embeddings are unavailable. */
 export async function embedText(
   text: string,
@@ -65,10 +74,38 @@ export async function embedText(
   }
 }
 
+/** Embed text with usage stats return */
+export async function embedTextWithUsage(
+  text: string,
+  options: EmbedOptions = {}
+): Promise<{ embedding: number[]; promptTokens: number; totalTokens: number; model: string }> {
+  const profile = resolveEmbeddingModel(options.modelId);
+  if (!profile) return { embedding: [], promptTokens: 0, totalTokens: 0, model: "unknown" };
+
+  const client = getClientForProfile(profile);
+  if (!client) return { embedding: [], promptTokens: 0, totalTokens: 0, model: profile.model };
+
+  try {
+    const response = await client.embeddings.create({
+      model: profile.model,
+      input: text.slice(0, 8000),
+    });
+    return {
+      embedding: response.data[0]?.embedding ?? [],
+      promptTokens: response.usage?.prompt_tokens ?? Math.ceil(text.length / 4),
+      totalTokens: response.usage?.total_tokens ?? Math.ceil(text.length / 4),
+      model: profile.model,
+    };
+  } catch (error) {
+    console.warn(`[ai] embedding failed (${profile.model}):`, error);
+    return { embedding: [], promptTokens: 0, totalTokens: 0, model: profile.model };
+  }
+}
+
 export async function chatCompletion(
   messages: { role: "system" | "user" | "assistant"; content: string }[],
   options: ChatOptions = {}
-): Promise<{ content: string; model: string; modelId: string }> {
+): Promise<ChatResponse> {
   const profile = resolveChatModel(options.modelId);
   if (!profile) {
     throw new Error(
@@ -87,9 +124,16 @@ export async function chatCompletion(
     temperature: options.temperature ?? 0.2,
   });
 
+  const promptTokens = response.usage?.prompt_tokens ?? 0;
+  const completionTokens = response.usage?.completion_tokens ?? 0;
+  const totalTokens = response.usage?.total_tokens ?? promptTokens + completionTokens;
+
   return {
     content: response.choices[0]?.message?.content ?? "",
     model: profile.model,
     modelId: profile.id,
+    promptTokens,
+    completionTokens,
+    totalTokens,
   };
 }

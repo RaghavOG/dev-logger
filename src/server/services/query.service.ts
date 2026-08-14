@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { chatCompletion, embedText } from "@/lib/ai/client";
 import { rankBySimilarity } from "@/lib/similarity";
+import { assertUserWithinQuota, recordLlmUsage } from "@/server/services/quota.service";
 
 export const querySchema = z.object({
   question: z.string().trim().min(1).max(2000),
@@ -53,6 +54,10 @@ export async function answerQuestion(
   userId: string,
   input: z.infer<typeof querySchema>
 ): Promise<QueryResult> {
+  // 1. Quota Pre-Check
+  await assertUserWithinQuota(userId);
+
+  const startTime = Date.now();
   const repoFilter = input.repoId ? { repoId: input.repoId } : {};
 
   const [logs, notes, workItems, repoStats, questionEmbedding] =
@@ -98,54 +103,40 @@ export async function answerQuestion(
     : keywordFallback(
         input.question,
         notes,
-        (n) => `${n.title} ${n.content}`,
+        (n) => `${n.title}\n${n.content}`,
         NOTE_CONTEXT_LIMIT
       );
 
-  // Imported user stories / bugs carry their full source description,
-  // so rank them semantically as well.
-  const topWorkItems = hasEmbeddings
-    ? rankBySimilarity(
-        questionEmbedding,
-        workItems,
-        (w) => w.embedding,
-        WORK_ITEM_CONTEXT_LIMIT
-      )
-    : keywordFallback(
-        input.question,
-        workItems,
-        (w) => `${w.title} ${w.description ?? ""}`,
-        WORK_ITEM_CONTEXT_LIMIT
-      );
-
-  const repoNames = new Map(
-    (await prisma.repo.findMany({ where: { userId }, select: { id: true, name: true } })).map(
-      (r) => [r.id, r.name]
-    )
+  const topWorkItems = keywordFallback(
+    input.question,
+    workItems,
+    (w) => `${w.title}\n${w.description ?? ""}\n${w.externalRef ?? ""}`,
+    WORK_ITEM_CONTEXT_LIMIT
   );
+
+  const repoNames = new Map<string, string>();
+  for (const l of logs) if (l.repo) repoNames.set(l.repoId!, l.repo.name);
+  for (const n of notes) if (n.repo) repoNames.set(n.repoId!, n.repo.name);
+  for (const w of workItems) if (w.repo) repoNames.set(w.repoId!, w.repo.name);
 
   const logContext = topLogs
     .filter((s) => s.score > 0)
-    .map(({ item: l }) => {
-      const parts = [
-        `[log ${format(l.date, "yyyy-MM-dd")}]`,
-        l.repo ? `repo=${l.repo.name}` : null,
-        l.workItem ? `workItem="${l.workItem.title}" (${l.workItem.type}/${l.workItem.status})` : null,
-        l.tags.length ? `tags=${l.tags.join(",")}` : null,
-        `\n${l.content}`,
-      ];
-      return parts.filter(Boolean).join(" ");
-    })
-    .join("\n---\n");
+    .map(
+      ({ item: l }) =>
+        `- [${format(l.date, "yyyy-MM-dd")}]${l.repo ? ` (${l.repo.name})` : ""}: ${l.content}`
+    )
+    .join("\n");
 
   const noteContext = topNotes
     .filter((s) => s.score > 0)
-    .map(({ item: n }) =>
-      `[note "${n.title}"]${n.repo ? ` repo=${n.repo.name}` : ""}\n${n.content.slice(0, 1500)}`
+    .map(
+      ({ item: n }) =>
+        `### ${n.title}${n.repo ? ` (${n.repo.name})` : ""}\n${n.content}`
     )
-    .join("\n---\n");
+    .join("\n\n");
 
   const workItemContext = workItems
+    .slice(0, 30)
     .map(
       (w) =>
         `- ${w.type} "${w.title}" [${w.status}]${w.repo ? ` in ${w.repo.name}` : ""}${w.externalRef ? ` (${w.externalRef})` : ""}`
@@ -192,29 +183,56 @@ ${logContext || "(none)"}
 ## Most relevant notes
 ${noteContext || "(none)"}`;
 
-  const completion = await chatCompletion(
-    [
-      {
-        role: "system",
-        content: `You are DevLogger, an assistant that answers questions about a developer's own work history using only the provided context (their daily work logs, notes, and work items). Today is ${today}.
+  let completion;
+  try {
+    completion = await chatCompletion(
+      [
+        {
+          role: "system",
+          content: `You are DevLogger, an assistant that answers questions about a developer's own work history using only the provided context (their daily work logs, notes, and work items). Today is ${today}.
 
 Rules:
 - Base every claim on the context. If the context does not contain the answer, say so plainly.
 - When referencing work, mention the date and repo so the developer can find it.
 - Be concise and concrete. Use bullet points for lists of work done.
 - If the user asks a follow-up, use the conversation history plus the fresh context below.`,
-      },
-      ...historyMessages,
-      {
-        role: "user",
-        content: `${contextBlock}
+        },
+        ...historyMessages,
+        {
+          role: "user",
+          content: `${contextBlock}
 
 ## Question
 ${input.question}`,
-      },
-    ],
-    { modelId: input.chatModelId }
-  );
+        },
+      ],
+      { modelId: input.chatModelId }
+    );
+  } catch (error) {
+    const latencyMs = Date.now() - startTime;
+    await recordLlmUsage(userId, {
+      model: input.chatModelId || "gpt-4o-mini",
+      endpoint: "RAG_QUERY",
+      latencyMs,
+      status: "FAILED",
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+
+  const latencyMs = Date.now() - startTime;
+
+  // Record usage metrics and calculate exact cost
+  await recordLlmUsage(userId, {
+    model: completion.model,
+    endpoint: "RAG_QUERY",
+    promptTokens: completion.promptTokens,
+    completionTokens: completion.completionTokens,
+    totalTokens: completion.totalTokens,
+    latencyMs,
+    status: "SUCCESS",
+    metadata: { repoId: input.repoId },
+  });
 
   const sources: QuerySource[] = [
     ...topLogs
@@ -252,24 +270,29 @@ ${input.question}`,
   };
 }
 
-/** Naive keyword scoring used when no embedding provider is configured. */
 function keywordFallback<T>(
-  question: string,
+  query: string,
   items: T[],
   getText: (item: T) => string,
   limit: number
 ): { item: T; score: number }[] {
-  const terms = question
+  const terms = query
     .toLowerCase()
-    .split(/\W+/)
+    .split(/\s+/)
     .filter((t) => t.length > 2);
 
-  return items
-    .map((item) => {
-      const text = getText(item).toLowerCase();
-      const score = terms.reduce((acc, t) => acc + (text.includes(t) ? 1 : 0), 0);
-      return { item, score };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+  if (terms.length === 0) {
+    return items.slice(0, limit).map((item) => ({ item, score: 0 }));
+  }
+
+  const scored = items.map((item) => {
+    const text = getText(item).toLowerCase();
+    let matches = 0;
+    for (const term of terms) {
+      if (text.includes(term)) matches++;
+    }
+    return { item, score: matches / terms.length };
+  });
+
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit);
 }

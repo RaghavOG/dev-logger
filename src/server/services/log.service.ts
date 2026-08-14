@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
-import { embedText } from "@/lib/ai/client";
+import { embedTextWithUsage } from "@/lib/ai/client";
 import { removeGraphNode, syncLogEntry } from "@/server/services/graph.service";
 import { getAdoAuth } from "@/lib/ado/client";
 import { fetchAndUpsertAdoWorkItem } from "@/server/services/sync/azure-devops";
+import { recordLlmUsage } from "@/server/services/quota.service";
 
 export const createLogSchema = z.object({
   content: z.string().trim().min(1).max(5000),
@@ -87,7 +88,20 @@ export async function createLog(
     }
   }
 
-  const embedding = await embedText(input.content);
+  const startEmbed = Date.now();
+  const embedResult = await embedTextWithUsage(input.content);
+  const latencyMs = Date.now() - startEmbed;
+
+  if (embedResult.embedding.length > 0) {
+    await recordLlmUsage(userId, {
+      model: embedResult.model,
+      endpoint: "EMBEDDING",
+      promptTokens: embedResult.promptTokens,
+      totalTokens: embedResult.totalTokens,
+      latencyMs,
+      status: "SUCCESS",
+    });
+  }
 
   const log = await prisma.logEntry.create({
     data: {
@@ -97,7 +111,7 @@ export async function createLog(
       repoId: input.repoId || null,
       workItemId: resolvedWorkItemId,
       tags: input.tags.map((t) => t.toLowerCase()),
-      embedding,
+      embedding: embedResult.embedding,
     },
     include: {
       repo: { select: { id: true, name: true } },
@@ -129,7 +143,24 @@ export async function updateLog(
 
   const contentChanged =
     input.content !== undefined && input.content !== existing.content;
-  const embedding = contentChanged ? await embedText(input.content!) : undefined;
+
+  let embedding: number[] | undefined = undefined;
+  if (contentChanged) {
+    const startEmbed = Date.now();
+    const embedResult = await embedTextWithUsage(input.content!);
+    const latencyMs = Date.now() - startEmbed;
+    if (embedResult.embedding.length > 0) {
+      await recordLlmUsage(userId, {
+        model: embedResult.model,
+        endpoint: "EMBEDDING",
+        promptTokens: embedResult.promptTokens,
+        totalTokens: embedResult.totalTokens,
+        latencyMs,
+        status: "SUCCESS",
+      });
+      embedding = embedResult.embedding;
+    }
+  }
 
   const log = await prisma.logEntry.update({
     where: { id },

@@ -11,6 +11,7 @@ interface AppSidebarProps {
   user: {
     name?: string | null;
     email?: string | null;
+    role?: "USER" | "ADMIN" | "SUPER_ADMIN";
   };
   signOutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -56,6 +57,8 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
     .toUpperCase()
     .slice(0, 2);
 
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+
   return (
     <div className="flex min-h-screen">
       {/* Mobile Top Bar */}
@@ -98,18 +101,18 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border-soft bg-surface/80 p-3 backdrop-blur-xl transition-all duration-300 ease-in-out ${
-          collapsed ? "w-[72px]" : "w-60"
+          collapsed ? "w-[68px]" : "w-64"
         } ${
           mobileOpen
-            ? "translate-x-0 shadow-2xl"
+            ? "translate-x-0"
             : "-translate-x-full md:translate-x-0"
         }`}
       >
-        {/* Floating Border Toggle Button (Desktop) */}
+        {/* Collapse Toggle Button */}
         <button
           type="button"
           onClick={toggleCollapse}
-          className="hidden md:flex absolute -right-3 top-5 z-50 h-6 w-6 items-center justify-center rounded-full border border-border-soft bg-surface text-muted shadow-md transition-all duration-200 hover:border-accent hover:bg-accent-soft hover:text-accent hover:scale-110"
+          className="absolute -right-3 top-6 z-50 hidden h-6 w-6 items-center justify-center rounded-full border border-border-soft bg-surface shadow-md hover:bg-surface-2 hover:text-foreground md:flex transition-colors"
           title={collapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
           aria-label="Toggle sidebar"
         >
@@ -151,7 +154,7 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
 
         {/* Navigation Items */}
         <div className="flex-1 overflow-y-auto py-1">
-          <NavLinks collapsed={collapsed} />
+          <NavLinks collapsed={collapsed} userRole={user.role} />
         </div>
 
         {/* Engagement & Streaks */}
@@ -170,7 +173,14 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
                   {initials}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium">{user.name || "Developer"}</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-xs font-medium">{user.name || "Developer"}</p>
+                    {isAdmin && (
+                      <span className="text-[9px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-1 rounded">
+                        {user.role === "SUPER_ADMIN" ? "SUPER" : "ADMIN"}
+                      </span>
+                    )}
+                  </div>
                   <p className="truncate text-[11px] text-muted">{user.email}</p>
                 </div>
               </div>
@@ -179,7 +189,7 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
                   type="submit"
                   className="btn-ghost w-full py-1 text-xs text-red-400 hover:border-red-400/50 hover:bg-red-500/10 hover:text-red-300"
                 >
-                  Sign out
+                  Sign Out
                 </button>
               </form>
             </div>
@@ -195,7 +205,7 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
                 <button
                   type="submit"
                   title="Sign out"
-                  className="flex h-8 w-full items-center justify-center rounded-lg border border-border-soft bg-surface-2 text-muted transition-colors hover:border-red-400 hover:text-red-400"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-soft text-muted hover:border-red-400/50 hover:bg-red-500/10 hover:text-red-300"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" strokeLinecap="round" strokeLinejoin="round" />
@@ -207,13 +217,15 @@ export function AppSidebar({ user, signOutAction, children }: AppSidebarProps) {
         </div>
       </aside>
 
-      {/* Main Content Area — dynamically adjusts margin based on sidebar state */}
+      {/* Main Content Area */}
       <main
-        className={`animate-fade-up min-h-screen min-w-0 max-w-full overflow-x-hidden flex-1 p-4 pt-18 transition-all duration-300 ease-in-out md:p-8 md:pt-8 ${
-          collapsed ? "md:ml-[72px]" : "md:ml-60"
-        }`}
+        className={`flex-1 transition-all duration-300 ease-in-out ${
+          collapsed ? "md:ml-[68px]" : "md:ml-64"
+        } min-h-screen overflow-x-hidden`}
       >
-        {children}
+        <div className="mx-auto max-w-7xl px-4 py-8 pt-20 md:px-8 md:pt-8">
+          {children}
+        </div>
       </main>
     </div>
   );

@@ -15,9 +15,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevLogger — Personal Work Journal & Knowledge Graph",
+  title: "DevLogger — Enterprise Engineering Intelligence Platform",
   description:
-    "Log daily work in seconds, grow an interactive knowledge graph, and query past engineering context with citation-backed AI.",
+    "Log daily work in seconds, grow an interactive knowledge graph, manage LLM token budgets, and query past engineering context with citation-backed AI.",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({

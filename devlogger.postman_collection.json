@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "devlogger-api-collection-v1",
     "name": "DevLogger Enterprise API Collection",
-    "description": "Complete Postman & Bruno collection for DevLogger Enterprise Engineering Hub. Supports Session Cookie and x-api-key authentication.",
+    "description": "Complete Postman & Bruno collection for DevLogger Enterprise Engineering Hub. Supports Session Cookie and SHA-256 x-api-key authentication.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -34,6 +34,11 @@
     {
       "key": "keyId",
       "value": "sample_key_id",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "sample_user_id",
       "type": "string"
     }
   ],
@@ -73,7 +78,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "keys"]
             },
-            "description": "Generates a new SHA-256 hashed API key (plaintext key returned only once)."
+            "description": "Generates a new dl_live_ key (returned in plaintext only once)."
           }
         },
         {
@@ -87,8 +92,7 @@
               "raw": "{{baseUrl}}/api/keys/{{keyId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "keys", "{{keyId}}"]
-            },
-            "description": "Immediately revokes an API key."
+            }
           }
         }
       ]
@@ -104,14 +108,10 @@
               { "key": "x-api-key", "value": "{{apiKey}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/logs?repoId=&from=2026-01-01&to=2026-12-31",
+              "raw": "{{baseUrl}}/api/logs?limit=20",
               "host": ["{{baseUrl}}"],
               "path": ["api", "logs"],
-              "query": [
-                { "key": "repoId", "value": "" },
-                { "key": "from", "value": "2026-01-01" },
-                { "key": "to", "value": "2026-12-31" }
-              ]
+              "query": [{ "key": "limit", "value": "20" }]
             }
           }
         },
@@ -125,7 +125,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"content\": \"Resolved redis connection pool timeout during load spike in auth-service #10840\",\n  \"date\": \"2026-08-14\",\n  \"tags\": [\"performance\", \"redis\", \"bugfix\"]\n}"
+              "raw": "{\n  \"content\": \"Implemented MCP stdio server with 14 tools in @core-platform with #mcp #enterprise\",\n  \"tags\": [\"mcp\", \"enterprise\"],\n  \"repo\": \"core-platform\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/logs",
@@ -135,7 +135,7 @@
           }
         },
         {
-          "name": "Get Log by ID",
+          "name": "Get Single Log",
           "request": {
             "method": "GET",
             "header": [
@@ -149,7 +149,7 @@
           }
         },
         {
-          "name": "Update Work Log",
+          "name": "Update Log",
           "request": {
             "method": "PUT",
             "header": [
@@ -158,7 +158,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"content\": \"Updated: Resolved redis timeout with 10s exponential backoff pool #10840\",\n  \"tags\": [\"performance\", \"redis\", \"security\"]\n}"
+              "raw": "{\n  \"content\": \"Updated work log content with verified benchmark statistics.\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/logs/{{logId}}",
@@ -168,7 +168,7 @@
           }
         },
         {
-          "name": "Delete Work Log",
+          "name": "Delete Log",
           "request": {
             "method": "DELETE",
             "header": [
@@ -184,7 +184,7 @@
       ]
     },
     {
-      "name": "3. Notes & Architectural RFCs",
+      "name": "3. Notes & Runbooks",
       "item": [
         {
           "name": "List Notes",
@@ -210,7 +210,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Authentication Token Rotation RFC\",\n  \"content\": \"## Architecture\\nEvery 15 minutes, access tokens rotate using sliding refresh window.\",\n  \"tags\": [\"architecture\", \"rfc\", \"auth\"]\n}"
+              "raw": "{\n  \"title\": \"Postgres Vector Tuning Guide\",\n  \"content\": \"# Postgres Vector Indexing\\nUse HNSW indexes for sub-millisecond similarity recall.\",\n  \"tags\": [\"postgres\", \"hnsw\"]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/notes",
@@ -220,9 +220,28 @@
           }
         },
         {
-          "name": "Get Note by ID",
+          "name": "Update Note",
           "request": {
-            "method": "GET",
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postgres Vector Tuning Guide v2\",\n  \"content\": \"Updated with pgvector 0.7 parameters.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notes/{{noteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notes", "{{noteId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Note",
+          "request": {
+            "method": "DELETE",
             "header": [
               { "key": "x-api-key", "value": "{{apiKey}}" }
             ],
@@ -236,10 +255,24 @@
       ]
     },
     {
-      "name": "4. AI RAG, Search & Graph",
+      "name": "4. Repositories & Work Items",
       "item": [
         {
-          "name": "Ask AI RAG (Dual Retrieval)",
+          "name": "List Tracked Repos",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/repos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "repos"]
+            }
+          }
+        },
+        {
+          "name": "Track New Repo",
           "request": {
             "method": "POST",
             "header": [
@@ -248,7 +281,60 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"question\": \"How did we resolve redis connection pool timeouts?\"\n}"
+              "raw": "{\n  \"name\": \"auth-service\",\n  \"url\": \"https://github.com/org/auth-service\",\n  \"description\": \"SSO & OAuth2 Token Authority\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/repos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "repos"]
+            }
+          }
+        },
+        {
+          "name": "List Work Items",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-items?status=Active",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "work-items"],
+              "query": [{ "key": "status", "value": "Active" }]
+            }
+          }
+        },
+        {
+          "name": "Sync Azure DevOps",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sync/ado",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sync", "ado"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. AI Dual RAG, Graph & Search",
+      "item": [
+        {
+          "name": "AI Dual RAG Query",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"What authentication improvements did we ship in the MCP server?\",\n  \"mode\": \"dual\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/query",
@@ -258,65 +344,41 @@
           }
         },
         {
-          "name": "Global Semantic Search",
+          "name": "Semantic & Keyword Search",
           "request": {
             "method": "GET",
             "header": [
               { "key": "x-api-key", "value": "{{apiKey}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/search?q=redis+timeout&limit=15",
+              "raw": "{{baseUrl}}/api/search?q=postgres%20hnsw",
               "host": ["{{baseUrl}}"],
               "path": ["api", "search"],
-              "query": [
-                { "key": "q", "value": "redis timeout" },
-                { "key": "limit", "value": "15" }
-              ]
+              "query": [{ "key": "q", "value": "postgres hnsw" }]
             }
           }
         },
         {
-          "name": "Knowledge Graph (Neo4j)",
+          "name": "Neo4j Knowledge Graph Data",
           "request": {
             "method": "GET",
             "header": [
               { "key": "x-api-key", "value": "{{apiKey}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/graph?limit=150",
+              "raw": "{{baseUrl}}/api/graph",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "graph"],
-              "query": [
-                { "key": "limit", "value": "150" }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Autocomplete Lookup",
-          "request": {
-            "method": "GET",
-            "header": [
-              { "key": "x-api-key", "value": "{{apiKey}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/autocomplete?type=repo&q=auth",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "autocomplete"],
-              "query": [
-                { "key": "type", "value": "repo" },
-                { "key": "q", "value": "auth" }
-              ]
+              "path": ["api", "graph"]
             }
           }
         }
       ]
     },
     {
-      "name": "5. Standups & Appraisals",
+      "name": "6. Standup & Appraisal Exporter",
       "item": [
         {
-          "name": "Get Morning Standup",
+          "name": "Generate Morning Standup",
           "request": {
             "method": "GET",
             "header": [
@@ -330,39 +392,19 @@
           }
         },
         {
-          "name": "Get Appraisal Packet (JSON)",
+          "name": "Generate Quarterly Appraisal Packet",
           "request": {
             "method": "GET",
             "header": [
               { "key": "x-api-key", "value": "{{apiKey}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/appraisal?year=2026&quarter=Q1&format=json",
+              "raw": "{{baseUrl}}/api/appraisal?period=q1&year=2026",
               "host": ["{{baseUrl}}"],
               "path": ["api", "appraisal"],
               "query": [
-                { "key": "year", "value": "2026" },
-                { "key": "quarter", "value": "Q1" },
-                { "key": "format", "value": "json" }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Download Appraisal Packet (Markdown)",
-          "request": {
-            "method": "GET",
-            "header": [
-              { "key": "x-api-key", "value": "{{apiKey}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/appraisal?year=2026&quarter=Q1&format=markdown",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appraisal"],
-              "query": [
-                { "key": "year", "value": "2026" },
-                { "key": "quarter", "value": "Q1" },
-                { "key": "format", "value": "markdown" }
+                { "key": "period", "value": "q1" },
+                { "key": "year", "value": "2026" }
               ]
             }
           }
@@ -370,10 +412,161 @@
       ]
     },
     {
-      "name": "6. Analytics & Integrations",
+      "name": "7. LLM Costing, Quotas & Admin Governance",
       "item": [
         {
-          "name": "Dashboard Stats & Activity",
+          "name": "Get Personal AI Quota & Spend",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quota",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "quota"]
+            },
+            "description": "Returns the authenticated user's current month dollar spend, token consumption, budget cap, and billing cycle reset date."
+          }
+        },
+        {
+          "name": "Get Org Spend & Token Analytics (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "stats"]
+            },
+            "description": "Returns org-wide total USD spend, projected month spend, model cost distribution, 30-day trend, and top spenders. Requires ADMIN or SUPER_ADMIN."
+          }
+        },
+        {
+          "name": "List Managed Users with Quotas (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Returns paginated list of users, roles, monthly budgets, and current monthly spend. Requires ADMIN or SUPER_ADMIN."
+          }
+        },
+        {
+          "name": "Update User Role & Quotas (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"USER\",\n  \"monthlyBudgetUsd\": 25.0,\n  \"tokenQuotaMonthly\": 1500000,\n  \"isQuotaBlocked\": false,\n  \"resetUsage\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{targetUserId}}"]
+            },
+            "description": "Updates user budget, token quota, blocked status, or role. Requires ADMIN or SUPER_ADMIN."
+          }
+        },
+        {
+          "name": "Get Single User Usage Breakdown (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/usage",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{targetUserId}}", "usage"]
+            },
+            "description": "Returns model usage breakdown and last 20 queries for a specific user. Requires ADMIN or SUPER_ADMIN."
+          }
+        },
+        {
+          "name": "Live LLM Audit Stream (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/logs?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "logs"],
+              "query": [{ "key": "limit", "value": "50" }]
+            },
+            "description": "Returns live stream of LLM invocations with model, tokens, USD cost, latency, and status. Requires ADMIN or SUPER_ADMIN."
+          }
+        },
+        {
+          "name": "Export LLM Audit Logs CSV (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/logs/export",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "logs", "export"]
+            },
+            "description": "Generates a downloadable CSV export of all token spend for accounting reconciliation. Requires ADMIN or SUPER_ADMIN."
+          }
+        },
+        {
+          "name": "Get Global AI System Policies (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "settings"]
+            },
+            "description": "Returns org-wide AI governance settings including killswitch and default user quotas."
+          }
+        },
+        {
+          "name": "Toggle Emergency LLM Killswitch (Super Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"global_llm_killswitch\",\n  \"value\": \"false\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "settings"]
+            },
+            "description": "Toggles emergency org-wide LLM killswitch. Requires SUPER_ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Analytics & System",
+      "item": [
+        {
+          "name": "Activity Heatmap & Velocity",
           "request": {
             "method": "GET",
             "header": [
