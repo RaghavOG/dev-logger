@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { useToast } from "@/components/toast-provider";
-import { getAllModelPricing } from "@/lib/llm-pricing";
+import { getAllModelPricing, formatInr, usdToInr } from "@/lib/llm-pricing";
 
 interface AdminTotals {
   totalSpendUsd: number;
+  totalSpendInr: number;
   totalTokens: number;
   promptTokens: number;
   completionTokens: number;
@@ -14,7 +15,9 @@ interface AdminTotals {
   activeUsersCount: number;
   avgLatencyMs: number;
   projectedMonthSpendUsd: number;
+  projectedMonthSpendInr: number;
   dailyRunRateUsd: number;
+  dailyRunRateInr: number;
   globalKillswitch: boolean;
 }
 
@@ -23,12 +26,14 @@ interface ModelBreakdownItem {
   callCount: number;
   totalTokens: number;
   costUsd: number;
+  costInr: number;
   percentCost: number;
 }
 
 interface DailyTrendItem {
   date: string;
   costUsd: number;
+  costInr: number;
   tokens: number;
   callCount: number;
 }
@@ -39,7 +44,9 @@ interface TopSpenderItem {
   email: string;
   role: string;
   monthlyBudgetUsd: number;
+  monthlyBudgetInr: number;
   currentMonthSpendUsd: number;
+  currentMonthSpendInr: number;
   percentUsed: number;
   totalTokens: number;
   isQuotaBlocked: boolean;
@@ -58,9 +65,11 @@ interface ManagedUser {
   email: string;
   role: "USER" | "ADMIN" | "SUPER_ADMIN";
   monthlyBudgetUsd: number;
+  monthlyBudgetInr: number;
   tokenQuotaMonthly: number;
   isQuotaBlocked: boolean;
   currentSpendUsd: number;
+  currentSpendInr: number;
   totalTokens: number;
   totalCalls: number;
   percentUsed: number;
@@ -78,6 +87,7 @@ interface LlmLogEntry {
   completionTokens: number;
   totalTokens: number;
   costUsd: number;
+  costInr: number;
   latencyMs: number;
   status: "SUCCESS" | "FAILED" | "RATE_LIMITED" | "QUOTA_EXCEEDED";
   errorMessage?: string;
@@ -100,10 +110,10 @@ export function AdminView() {
   const [logEndpointFilter, setLogEndpointFilter] = useState("ALL");
   const [logStatusFilter, setLogStatusFilter] = useState("ALL");
 
-  // Editing User Modal State
+  // Editing User Modal State (Budget stored as USD in DB, shown as INR to admin)
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editRole, setEditRole] = useState<"USER" | "ADMIN" | "SUPER_ADMIN">("USER");
-  const [editBudget, setEditBudget] = useState<number>(10);
+  const [editBudgetInr, setEditBudgetInr] = useState<number>(1000);
   const [editTokenQuota, setEditTokenQuota] = useState<number>(500000);
   const [editIsBlocked, setEditIsBlocked] = useState<boolean>(false);
   const [isSavingUser, setIsSavingUser] = useState(false);
@@ -164,13 +174,13 @@ export function AdminView() {
   const openEditModal = (user: ManagedUser) => {
     setEditingUser(user);
     setEditRole(user.role);
-    setEditBudget(user.monthlyBudgetUsd);
+    setEditBudgetInr(user.monthlyBudgetInr ?? Math.round(usdToInr(user.monthlyBudgetUsd)));
     setEditTokenQuota(user.tokenQuotaMonthly);
     setEditIsBlocked(user.isQuotaBlocked);
   };
 
-  const applyQuotaPreset = (budget: number, tokens: number) => {
-    setEditBudget(budget);
+  const applyQuotaPreset = (budgetInr: number, tokens: number) => {
+    setEditBudgetInr(budgetInr);
     setEditTokenQuota(tokens);
   };
 
@@ -178,12 +188,15 @@ export function AdminView() {
     if (!editingUser) return;
     setIsSavingUser(true);
     try {
+      // Convert INR budget to USD for backend database storage
+      const budgetUsd = Math.round((editBudgetInr / 87.5) * 100) / 100;
+
       const res = await fetch(`/api/admin/users/${editingUser.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           role: editRole,
-          monthlyBudgetUsd: editBudget,
+          monthlyBudgetUsd: budgetUsd,
           tokenQuotaMonthly: editTokenQuota,
           isQuotaBlocked: editIsBlocked,
           resetUsage,
@@ -195,7 +208,7 @@ export function AdminView() {
         throw new Error(error.error || "Failed to update user");
       }
 
-      showToast(resetUsage ? "User updated & usage reset!" : "User settings saved!", "success");
+      showToast(resetUsage ? "User updated & cycle spend reset!" : "User quota settings saved!", "success");
       setEditingUser(null);
       await loadData();
     } catch (err: any) {
@@ -309,10 +322,10 @@ export function AdminView() {
             <span>🛡️ Enterprise Governance Deck</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            LLM Cost &amp; Quota Command Center
+            LLM Cost &amp; Quota Command Center (₹ INR)
           </h1>
           <p className="text-xs text-muted max-w-xl">
-            Real-time token spend auditing, run-rate forecasting, per-engineer monthly quotas, and role administration.
+            Real-time token spend in Indian Rupees (₹), run-rate forecasting, per-engineer monthly quotas, and role administration.
           </p>
         </div>
 
@@ -320,9 +333,9 @@ export function AdminView() {
           <a
             href="/api/admin/logs/export"
             className="btn-ghost py-1.5 px-3 text-xs flex items-center gap-1 border border-border-soft font-mono"
-            title="Download CSV Audit Log"
+            title="Download CSV Audit Log in INR"
           >
-            <span>📥 Export CSV</span>
+            <span>📥 Export CSV (₹)</span>
           </a>
           <button
             type="button"
@@ -338,10 +351,10 @@ export function AdminView() {
       {/* Tabs Navigation */}
       <div className="flex flex-wrap gap-2 border-b border-border-soft pb-3">
         {[
-          { id: "overview", label: "📊 Spend Analytics & Forecast" },
+          { id: "overview", label: "📊 Spend Analytics & Forecast (₹)" },
           { id: "users", label: `👥 User Quotas (${users.length})` },
           { id: "logs", label: `📋 Live Audit Stream (${logs.length})` },
-          { id: "pricing", label: "🏷️ Model Rates Matrix" },
+          { id: "pricing", label: "🏷️ Model Rates Matrix (₹)" },
           { id: "settings", label: "⚙️ Global Policies & Controls" },
         ].map((tab) => (
           <button
@@ -359,7 +372,7 @@ export function AdminView() {
         ))}
       </div>
 
-      {/* TAB 1: OVERVIEW & COST FORECASTING */}
+      {/* TAB 1: OVERVIEW & COST FORECASTING IN RUPEES */}
       {activeTab === "overview" && stats && (
         <div className="space-y-8 animate-fade-up">
           {/* KPI Cards Grid */}
@@ -367,7 +380,7 @@ export function AdminView() {
             <div className="card p-4 border border-border-soft bg-surface space-y-1">
               <span className="text-[11px] font-mono text-muted uppercase">Total Spend</span>
               <div className="text-xl font-bold text-emerald-400 font-mono">
-                ${stats.totals.totalSpendUsd.toFixed(4)}
+                {formatInr(stats.totals.totalSpendInr || usdToInr(stats.totals.totalSpendUsd))}
               </div>
               <span className="text-[10px] text-muted block">All-time org spend</span>
             </div>
@@ -375,9 +388,11 @@ export function AdminView() {
             <div className="card p-4 border border-border-soft bg-surface space-y-1">
               <span className="text-[11px] font-mono text-muted uppercase">Projected Month</span>
               <div className="text-xl font-bold text-amber-400 font-mono">
-                ${stats.totals.projectedMonthSpendUsd.toFixed(2)}
+                {formatInr(stats.totals.projectedMonthSpendInr || usdToInr(stats.totals.projectedMonthSpendUsd))}
               </div>
-              <span className="text-[10px] text-muted block">Run-rate: ${stats.totals.dailyRunRateUsd.toFixed(2)}/day</span>
+              <span className="text-[10px] text-muted block">
+                Run-rate: {formatInr(stats.totals.dailyRunRateInr || usdToInr(stats.totals.dailyRunRateUsd))}/day
+              </span>
             </div>
 
             <div className="card p-4 border border-border-soft bg-surface space-y-1">
@@ -418,7 +433,7 @@ export function AdminView() {
             {/* Model Cost Breakdown */}
             <div className="card p-5 border border-border-soft bg-surface space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-foreground">Spend Breakdown by Model</h3>
+                <h3 className="text-sm font-bold text-foreground">Spend Breakdown by Model (₹ INR)</h3>
                 <span className="text-xs text-muted font-mono">{stats.modelBreakdown.length} models active</span>
               </div>
 
@@ -428,24 +443,29 @@ export function AdminView() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {stats.modelBreakdown.map((m) => (
-                    <div key={m.model} className="space-y-1 text-xs">
-                      <div className="flex justify-between items-center font-mono">
-                        <span className="font-semibold text-foreground">{m.model}</span>
-                        <span className="text-emerald-400 font-bold">${m.costUsd.toFixed(4)} ({m.percentCost}%)</span>
+                  {stats.modelBreakdown.map((m) => {
+                    const inrVal = m.costInr || usdToInr(m.costUsd);
+                    return (
+                      <div key={m.model} className="space-y-1 text-xs">
+                        <div className="flex justify-between items-center font-mono">
+                          <span className="font-semibold text-foreground">{m.model}</span>
+                          <span className="text-emerald-400 font-bold">
+                            {formatInr(inrVal)} ({m.percentCost}%)
+                          </span>
+                        </div>
+                        <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-accent h-full rounded-full transition-all duration-300"
+                            style={{ width: `${Math.max(4, m.percentCost)}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-[10px] text-muted">
+                          <span>{m.callCount} invocations</span>
+                          <span>{m.totalTokens.toLocaleString()} tokens</span>
+                        </div>
                       </div>
-                      <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-accent h-full rounded-full transition-all duration-300"
-                          style={{ width: `${Math.max(4, m.percentCost)}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-muted">
-                        <span>{m.callCount} invocations</span>
-                        <span>{m.totalTokens.toLocaleString()} tokens</span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -453,7 +473,7 @@ export function AdminView() {
             {/* Top Spending Engineers */}
             <div className="card p-5 border border-border-soft bg-surface space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-foreground">Top Spending Engineers</h3>
+                <h3 className="text-sm font-bold text-foreground">Top Spending Engineers (₹ INR)</h3>
                 <span className="text-xs text-muted font-mono">Click to inspect</span>
               </div>
 
@@ -463,51 +483,56 @@ export function AdminView() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {stats.topSpenders.slice(0, 5).map((u) => (
-                    <div
-                      key={u.userId}
-                      onClick={() => openUserInspectModal(u.userId)}
-                      className="p-3 rounded-lg border border-border-soft bg-surface-2/30 space-y-1.5 text-xs cursor-pointer hover:border-accent transition-colors"
-                    >
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-foreground">{u.name}</span>
-                          <span className="tag text-[10px] uppercase font-mono">{u.role}</span>
+                  {stats.topSpenders.slice(0, 5).map((u) => {
+                    const spendInr = u.currentMonthSpendInr || usdToInr(u.currentMonthSpendUsd);
+                    const budgetInr = u.monthlyBudgetInr || Math.round(usdToInr(u.monthlyBudgetUsd));
+                    return (
+                      <div
+                        key={u.userId}
+                        onClick={() => openUserInspectModal(u.userId)}
+                        className="p-3 rounded-lg border border-border-soft bg-surface-2/30 space-y-1.5 text-xs cursor-pointer hover:border-accent transition-colors"
+                      >
+                        <div className="flex justify-between items-center">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-foreground">{u.name}</span>
+                            <span className="tag text-[10px] uppercase font-mono">{u.role}</span>
+                          </div>
+                          <span className="font-mono text-emerald-400 font-bold">
+                            {formatInr(spendInr)} / {formatInr(budgetInr, { maxDecimals: 0 })}
+                          </span>
                         </div>
-                        <span className="font-mono text-emerald-400 font-bold">
-                          ${u.currentMonthSpendUsd.toFixed(4)} / ${u.monthlyBudgetUsd.toFixed(2)}
-                        </span>
+                        <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              u.percentUsed > 90 ? "bg-rose-500" : u.percentUsed > 75 ? "bg-amber-500" : "bg-emerald-500"
+                            }`}
+                            style={{ width: `${Math.max(2, Math.min(100, u.percentUsed))}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-[10px] text-muted font-mono">
+                          <span>{u.totalTokens.toLocaleString()} tokens</span>
+                          <span>{u.percentUsed}% budget utilized 🔍</span>
+                        </div>
                       </div>
-                      <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            u.percentUsed > 90 ? "bg-rose-500" : u.percentUsed > 75 ? "bg-amber-500" : "bg-emerald-500"
-                          }`}
-                          style={{ width: `${Math.max(2, Math.min(100, u.percentUsed))}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-muted font-mono">
-                        <span>{u.totalTokens.toLocaleString()} tokens</span>
-                        <span>{u.percentUsed}% budget utilized 🔍</span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
           </div>
 
-          {/* 30-Day Cost Trend Bar Visualization */}
+          {/* 30-Day Cost Trend Bar Visualization in Rupees */}
           <div className="card p-5 border border-border-soft bg-surface space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground">30-Day LLM Spend History</h3>
-              <span className="text-xs text-muted font-mono">Daily aggregated USD spend</span>
+              <h3 className="text-sm font-bold text-foreground">30-Day LLM Spend History (₹ INR)</h3>
+              <span className="text-xs text-muted font-mono">Daily aggregated Indian Rupee spend</span>
             </div>
 
             <div className="flex items-end gap-1.5 h-32 pt-6 overflow-x-auto">
               {stats.dailyTrend.map((day) => {
-                const maxCost = Math.max(0.01, ...stats.dailyTrend.map((d) => d.costUsd));
-                const heightPercent = Math.max(4, Math.round((day.costUsd / maxCost) * 100));
+                const inrCost = day.costInr || usdToInr(day.costUsd);
+                const maxCost = Math.max(1.0, ...stats.dailyTrend.map((d) => d.costInr || usdToInr(d.costUsd)));
+                const heightPercent = Math.max(4, Math.round((inrCost / maxCost) * 100));
 
                 return (
                   <div
@@ -517,13 +542,13 @@ export function AdminView() {
                     {/* Tooltip */}
                     <div className="absolute bottom-full mb-1 hidden group-hover:flex flex-col items-center bg-popover text-foreground border border-border-soft text-[10px] p-2 rounded-lg shadow-xl z-20 whitespace-nowrap pointer-events-none font-mono">
                       <span className="font-bold">{day.date}</span>
-                      <span className="text-emerald-400">${day.costUsd.toFixed(4)}</span>
+                      <span className="text-emerald-400">{formatInr(inrCost)}</span>
                       <span className="text-muted">{day.callCount} calls • {day.tokens} tokens</span>
                     </div>
 
                     <div
                       className={`w-full rounded-t transition-all ${
-                        day.costUsd > 0 ? "bg-accent group-hover:bg-accent-hover" : "bg-surface-2"
+                        inrCost > 0 ? "bg-accent group-hover:bg-accent-hover" : "bg-surface-2"
                       }`}
                       style={{ height: `${heightPercent}%` }}
                     />
@@ -538,7 +563,7 @@ export function AdminView() {
         </div>
       )}
 
-      {/* TAB 2: USER QUOTA & ROLE GOVERNANCE */}
+      {/* TAB 2: USER QUOTA & ROLE GOVERNANCE IN RUPEES */}
       {activeTab === "users" && (
         <div className="space-y-4 animate-fade-up">
           {/* Filter Bar */}
@@ -579,98 +604,102 @@ export function AdminView() {
                 <tr>
                   <th className="p-3">User</th>
                   <th className="p-3">Role</th>
-                  <th className="p-3">Monthly Budget</th>
-                  <th className="p-3">Current Spend</th>
+                  <th className="p-3">Monthly Budget (₹)</th>
+                  <th className="p-3">Current Spend (₹)</th>
                   <th className="p-3">Token Quota</th>
                   <th className="p-3">Status</th>
                   <th className="p-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-soft text-foreground font-mono">
-                {filteredUsers.map((u) => (
-                  <tr key={u.id} className="hover:bg-surface-2/30 transition-colors">
-                    <td className="p-3 font-sans">
-                      <div className="font-semibold text-foreground">{u.name}</div>
-                      <div className="text-[11px] text-muted font-mono">{u.email}</div>
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${
-                          u.role === "SUPER_ADMIN"
-                            ? "bg-rose-500/15 text-red-400 border-rose-500/30"
-                            : u.role === "ADMIN"
-                            ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
-                            : "bg-surface-2 text-muted border-border-soft"
-                        }`}
-                      >
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="p-3 font-bold text-foreground">
-                      ${u.monthlyBudgetUsd.toFixed(2)}
-                    </td>
-                    <td className="p-3">
-                      <div className="space-y-1">
-                        <div className="text-emerald-400 font-bold">
-                          ${u.currentSpendUsd.toFixed(4)}{" "}
-                          <span className="text-muted text-[10px]">({u.percentUsed}%)</span>
-                        </div>
-                        <div className="w-24 bg-surface-2 rounded-full h-1">
-                          <div
-                            className={`h-full rounded-full ${
-                              u.percentUsed > 90
-                                ? "bg-rose-500"
-                                : u.percentUsed > 75
-                                ? "bg-amber-500"
-                                : "bg-emerald-500"
-                            }`}
-                            style={{ width: `${Math.min(100, Math.max(2, u.percentUsed))}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-3 text-muted">
-                      {u.tokenQuotaMonthly.toLocaleString()}
-                    </td>
-                    <td className="p-3">
-                      {u.isQuotaBlocked ? (
-                        <span className="text-[10px] text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded font-bold">
-                          BLOCKED
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded font-bold">
-                          ACTIVE
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openUserInspectModal(u.id)}
-                          className="btn-ghost py-1 px-2 text-xs border border-border-soft"
-                          title="Inspect user token breakdown"
+                {filteredUsers.map((u) => {
+                  const spendInr = u.currentSpendInr || usdToInr(u.currentSpendUsd);
+                  const budgetInr = u.monthlyBudgetInr || Math.round(usdToInr(u.monthlyBudgetUsd));
+                  return (
+                    <tr key={u.id} className="hover:bg-surface-2/30 transition-colors">
+                      <td className="p-3 font-sans">
+                        <div className="font-semibold text-foreground">{u.name}</div>
+                        <div className="text-[11px] text-muted font-mono">{u.email}</div>
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${
+                            u.role === "SUPER_ADMIN"
+                              ? "bg-rose-500/15 text-red-400 border-rose-500/30"
+                              : u.role === "ADMIN"
+                              ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                              : "bg-surface-2 text-muted border-border-soft"
+                          }`}
                         >
-                          🔍
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(u)}
-                          className="btn-ghost py-1 px-2.5 text-xs border border-border-soft hover:border-accent"
-                        >
-                          Configure ⚙
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {u.role}
+                        </span>
+                      </td>
+                      <td className="p-3 font-bold text-foreground">
+                        {formatInr(budgetInr, { maxDecimals: 0 })}
+                      </td>
+                      <td className="p-3">
+                        <div className="space-y-1">
+                          <div className="text-emerald-400 font-bold">
+                            {formatInr(spendInr)}{" "}
+                            <span className="text-muted text-[10px]">({u.percentUsed}%)</span>
+                          </div>
+                          <div className="w-24 bg-surface-2 rounded-full h-1">
+                            <div
+                              className={`h-full rounded-full ${
+                                u.percentUsed > 90
+                                  ? "bg-rose-500"
+                                  : u.percentUsed > 75
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500"
+                              }`}
+                              style={{ width: `${Math.min(100, Math.max(2, u.percentUsed))}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-3 text-muted">
+                        {u.tokenQuotaMonthly.toLocaleString()}
+                      </td>
+                      <td className="p-3">
+                        {u.isQuotaBlocked ? (
+                          <span className="text-[10px] text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded font-bold">
+                            BLOCKED
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded font-bold">
+                            ACTIVE
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openUserInspectModal(u.id)}
+                            className="btn-ghost py-1 px-2 text-xs border border-border-soft"
+                            title="Inspect user token breakdown"
+                          >
+                            🔍
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(u)}
+                            className="btn-ghost py-1 px-2.5 text-xs border border-border-soft hover:border-accent"
+                          >
+                            Configure ⚙
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* TAB 3: LIVE AUDIT LOG STREAM */}
+      {/* TAB 3: LIVE AUDIT LOG STREAM IN RUPEES */}
       {activeTab === "logs" && (
         <div className="space-y-4 animate-fade-up">
           {/* Filters & Export Bar */}
@@ -713,7 +742,7 @@ export function AdminView() {
               href="/api/admin/logs/export"
               className="btn-ghost py-1 px-3 text-xs font-mono border border-border-soft"
             >
-              📥 Download CSV
+              📥 Download CSV (₹)
             </a>
           </div>
 
@@ -726,7 +755,7 @@ export function AdminView() {
                   <th className="p-3">Endpoint</th>
                   <th className="p-3">Model</th>
                   <th className="p-3">Tokens (P/C/Total)</th>
-                  <th className="p-3">Cost ($)</th>
+                  <th className="p-3">Cost (₹ INR)</th>
                   <th className="p-3">Latency</th>
                   <th className="p-3">Status</th>
                 </tr>
@@ -739,36 +768,39 @@ export function AdminView() {
                     </td>
                   </tr>
                 ) : (
-                  filteredLogs.map((l) => (
-                    <tr key={l.id} className="hover:bg-surface-2/30 transition-colors">
-                      <td className="p-3 text-muted text-[11px]">
-                        {format(new Date(l.createdAt), "MMM d, HH:mm:ss")}
-                      </td>
-                      <td className="p-3 font-sans">
-                        <div className="font-semibold text-foreground">{l.userName}</div>
-                        <div className="text-[10px] text-muted font-mono">{l.userEmail}</div>
-                      </td>
-                      <td className="p-3">
-                        <span className="tag text-[10px] font-bold">{l.endpoint}</span>
-                      </td>
-                      <td className="p-3 text-sky-400 font-semibold">{l.model}</td>
-                      <td className="p-3 text-muted">
-                        {l.promptTokens} / {l.completionTokens} /{" "}
-                        <span className="text-foreground font-bold">{l.totalTokens}</span>
-                      </td>
-                      <td className="p-3 text-emerald-400 font-bold">
-                        ${l.costUsd.toFixed(6)}
-                      </td>
-                      <td className="p-3 text-muted">{l.latencyMs}ms</td>
-                      <td className="p-3">
-                        {l.status === "SUCCESS" ? (
-                          <span className="text-emerald-400 font-bold text-[11px]">✓ 200</span>
-                        ) : (
-                          <span className="text-rose-400 font-bold text-[11px]">✗ {l.status}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                  filteredLogs.map((l) => {
+                    const costInr = l.costInr || usdToInr(l.costUsd);
+                    return (
+                      <tr key={l.id} className="hover:bg-surface-2/30 transition-colors">
+                        <td className="p-3 text-muted text-[11px]">
+                          {format(new Date(l.createdAt), "MMM d, HH:mm:ss")}
+                        </td>
+                        <td className="p-3 font-sans">
+                          <div className="font-semibold text-foreground">{l.userName}</div>
+                          <div className="text-[10px] text-muted font-mono">{l.userEmail}</div>
+                        </td>
+                        <td className="p-3">
+                          <span className="tag text-[10px] font-bold">{l.endpoint}</span>
+                        </td>
+                        <td className="p-3 text-sky-400 font-semibold">{l.model}</td>
+                        <td className="p-3 text-muted">
+                          {l.promptTokens} / {l.completionTokens} /{" "}
+                          <span className="text-foreground font-bold">{l.totalTokens}</span>
+                        </td>
+                        <td className="p-3 text-emerald-400 font-bold">
+                          {formatInr(costInr, { maxDecimals: 4 })}
+                        </td>
+                        <td className="p-3 text-muted">{l.latencyMs}ms</td>
+                        <td className="p-3">
+                          {l.status === "SUCCESS" ? (
+                            <span className="text-emerald-400 font-bold text-[11px]">✓ 200</span>
+                          ) : (
+                            <span className="text-rose-400 font-bold text-[11px]">✗ {l.status}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -776,13 +808,13 @@ export function AdminView() {
         </div>
       )}
 
-      {/* TAB 4: MODEL PRICING TABLE */}
+      {/* TAB 4: MODEL PRICING TABLE IN RUPEES */}
       {activeTab === "pricing" && (
         <div className="space-y-6 animate-fade-up">
           <div className="card p-5 border border-border-soft bg-surface space-y-4">
-            <h3 className="text-sm font-bold text-foreground">Active Model Pricing Matrix</h3>
+            <h3 className="text-sm font-bold text-foreground">Active Model Pricing Matrix (₹ INR per 1 Million Tokens)</h3>
             <p className="text-xs text-muted">
-              Standardized pricing used to calculate real-time cost deductions per 1 Million tokens.
+              Standardized rates in Indian Rupees (₹) used to calculate real-time cost deductions per 1 Million tokens (1 USD = ₹87.50).
             </p>
 
             <div className="rounded-xl border border-border-soft bg-surface overflow-x-auto">
@@ -791,8 +823,8 @@ export function AdminView() {
                   <tr>
                     <th className="p-3">Model Name</th>
                     <th className="p-3">Provider</th>
-                    <th className="p-3">Input / 1M Tokens</th>
-                    <th className="p-3">Output / 1M Tokens</th>
+                    <th className="p-3">Input / 1M Tokens (₹)</th>
+                    <th className="p-3">Output / 1M Tokens (₹)</th>
                     <th className="p-3">Purpose &amp; Details</th>
                   </tr>
                 </thead>
@@ -803,9 +835,11 @@ export function AdminView() {
                       <td className="p-3">
                         <span className="tag text-[10px]">{p.provider}</span>
                       </td>
-                      <td className="p-3 text-emerald-400 font-bold">${p.inputPer1M.toFixed(2)}</td>
                       <td className="p-3 text-emerald-400 font-bold">
-                        {p.outputPer1M > 0 ? `$${p.outputPer1M.toFixed(2)}` : "—"}
+                        {formatInr(p.inputPer1MInr)}
+                      </td>
+                      <td className="p-3 text-emerald-400 font-bold">
+                        {p.outputPer1MInr > 0 ? formatInr(p.outputPer1MInr) : "—"}
                       </td>
                       <td className="p-3 font-sans text-muted text-[11px]">{p.description}</td>
                     </tr>
@@ -822,7 +856,7 @@ export function AdminView() {
         <div className="space-y-6 animate-fade-up">
           <div className="card p-6 border border-border-soft bg-surface space-y-6">
             <div>
-              <h3 className="text-base font-bold text-foreground">Enterprise AI Governance Policies</h3>
+              <h3 className="text-base font-bold text-foreground">Enterprise AI Governance Policies (₹ INR)</h3>
               <p className="text-xs text-muted">Org-wide budget limits, killswitches, and automated threshold alerts.</p>
             </div>
 
@@ -862,8 +896,8 @@ export function AdminView() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono pt-2">
                 <div className="p-3 bg-surface rounded-lg border border-border-soft">
-                  <span className="text-muted block">Default Monthly Budget</span>
-                  <span className="text-base font-bold text-emerald-400">$10.00 / month</span>
+                  <span className="text-muted block">Default Monthly Rupee Budget</span>
+                  <span className="text-base font-bold text-emerald-400">₹875.00 / month</span>
                 </div>
                 <div className="p-3 bg-surface rounded-lg border border-border-soft">
                   <span className="text-muted block">Default Token Limit</span>
@@ -875,13 +909,13 @@ export function AdminView() {
         </div>
       )}
 
-      {/* USER EDIT MODAL */}
+      {/* USER EDIT MODAL IN RUPEES */}
       {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-up">
           <div className="card max-w-lg w-full p-6 border border-border-soft bg-surface space-y-5 shadow-2xl">
             <div className="flex justify-between items-center border-b border-border-soft pb-3">
               <div>
-                <h3 className="text-base font-bold text-foreground">Configure User Quotas</h3>
+                <h3 className="text-base font-bold text-foreground">Configure User Quotas (₹ INR)</h3>
                 <p className="text-xs text-muted">{editingUser.email}</p>
               </div>
               <button
@@ -894,30 +928,30 @@ export function AdminView() {
             </div>
 
             <div className="space-y-4 text-xs">
-              {/* Quick Quota Presets */}
+              {/* Quick Quota Presets in Rupees */}
               <div className="space-y-1.5">
-                <label className="font-semibold text-foreground">1-Click Tier Presets</label>
+                <label className="font-semibold text-foreground">1-Click Rupee Tier Presets</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    onClick={() => applyQuotaPreset(10, 500000)}
+                    onClick={() => applyQuotaPreset(500, 500000)}
                     className="btn-ghost py-1 text-xs border border-border-soft"
                   >
-                    Standard ($10)
+                    Standard (₹500)
                   </button>
                   <button
                     type="button"
-                    onClick={() => applyQuotaPreset(25, 1500000)}
+                    onClick={() => applyQuotaPreset(1500, 1500000)}
                     className="btn-ghost py-1 text-xs border border-border-soft"
                   >
-                    Senior ($25)
+                    Senior (₹1,500)
                   </button>
                   <button
                     type="button"
-                    onClick={() => applyQuotaPreset(50, 4000000)}
+                    onClick={() => applyQuotaPreset(3500, 4000000)}
                     className="btn-ghost py-1 text-xs border border-border-soft"
                   >
-                    Staff ($50)
+                    Staff (₹3,500)
                   </button>
                 </div>
               </div>
@@ -936,20 +970,20 @@ export function AdminView() {
                 </select>
               </div>
 
-              {/* Monthly Budget USD */}
+              {/* Monthly Budget INR */}
               <div className="space-y-1.5">
-                <label className="font-semibold text-foreground">Monthly Budget Limit ($ USD)</label>
+                <label className="font-semibold text-foreground">Monthly Budget Limit (₹ INR)</label>
                 <input
                   type="number"
-                  step="1"
+                  step="100"
                   min="0"
-                  max="5000"
-                  value={editBudget}
-                  onChange={(e) => setEditBudget(Number(e.target.value))}
+                  max="500000"
+                  value={editBudgetInr}
+                  onChange={(e) => setEditBudgetInr(Number(e.target.value))}
                   className="input text-xs w-full font-mono"
                 />
                 <span className="text-[10px] text-muted">
-                  Current spend: ${editingUser.currentSpendUsd.toFixed(4)}
+                  Current spend: {formatInr(editingUser.currentSpendInr || usdToInr(editingUser.currentSpendUsd))}
                 </span>
               </div>
 
@@ -1016,7 +1050,7 @@ export function AdminView() {
         </div>
       )}
 
-      {/* USER DEEP DIVE INSPECTION MODAL */}
+      {/* USER DEEP DIVE INSPECTION MODAL IN RUPEES */}
       {inspectingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-up">
           <div className="card max-w-2xl w-full p-6 border border-border-soft bg-surface space-y-5 shadow-2xl max-h-[85vh] overflow-y-auto">
@@ -1038,19 +1072,22 @@ export function AdminView() {
 
             {/* Model Breakdown for this user */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Models Utilized</h4>
+              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Models Utilized (₹ INR)</h4>
               <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                {inspectingUser.modelsUsed.map((m: any) => (
-                  <div key={m.model} className="p-2.5 rounded-lg border border-border-soft bg-surface-2/40">
-                    <span className="font-bold text-sky-400 block">{m.model}</span>
-                    <span className="text-emerald-400 font-bold">${m.costUsd.toFixed(4)}</span>
-                    <span className="text-muted text-[10px] block">{m.count} calls • {m.tokens.toLocaleString()} tokens</span>
-                  </div>
-                ))}
+                {inspectingUser.modelsUsed.map((m: any) => {
+                  const inrCost = m.costInr || usdToInr(m.costUsd);
+                  return (
+                    <div key={m.model} className="p-2.5 rounded-lg border border-border-soft bg-surface-2/40">
+                      <span className="font-bold text-sky-400 block">{m.model}</span>
+                      <span className="text-emerald-400 font-bold">{formatInr(inrCost)}</span>
+                      <span className="text-muted text-[10px] block">{m.count} calls • {m.tokens.toLocaleString()} tokens</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Recent Queries */}
+            {/* Recent Queries in Rupees */}
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Last 20 Invocations</h4>
               <div className="rounded-lg border border-border-soft bg-surface overflow-x-auto max-h-60">
@@ -1061,19 +1098,22 @@ export function AdminView() {
                       <th className="p-2">Endpoint</th>
                       <th className="p-2">Model</th>
                       <th className="p-2">Tokens</th>
-                      <th className="p-2">Cost</th>
+                      <th className="p-2">Cost (₹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-soft">
-                    {inspectingUser.recentLogs.map((l: any) => (
-                      <tr key={l.id}>
-                        <td className="p-2 text-muted">{format(new Date(l.createdAt), "HH:mm:ss")}</td>
-                        <td className="p-2 text-accent font-bold">{l.endpoint}</td>
-                        <td className="p-2 text-sky-400">{l.model}</td>
-                        <td className="p-2 text-muted">{l.totalTokens}</td>
-                        <td className="p-2 text-emerald-400">${l.costUsd.toFixed(6)}</td>
-                      </tr>
-                    ))}
+                    {inspectingUser.recentLogs.map((l: any) => {
+                      const costInr = l.costInr || usdToInr(l.costUsd);
+                      return (
+                        <tr key={l.id}>
+                          <td className="p-2 text-muted">{format(new Date(l.createdAt), "HH:mm:ss")}</td>
+                          <td className="p-2 text-accent font-bold">{l.endpoint}</td>
+                          <td className="p-2 text-sky-400">{l.model}</td>
+                          <td className="p-2 text-muted">{l.totalTokens}</td>
+                          <td className="p-2 text-emerald-400">{formatInr(costInr, { maxDecimals: 4 })}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

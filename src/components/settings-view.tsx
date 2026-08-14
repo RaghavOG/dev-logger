@@ -10,15 +10,18 @@ interface UserQuotaDto {
   userId: string;
   role: string;
   monthlyBudgetUsd: number;
+  monthlyBudgetInr?: number;
   tokenQuotaMonthly: number;
   isQuotaBlocked: boolean;
   currentMonthSpendUsd: number;
+  currentMonthSpendInr?: number;
   currentMonthTokens: number;
   totalCallsMonth: number;
   percentSpendUsed: number;
   percentTokensUsed: number;
   isExceeded: boolean;
   remainingBudgetUsd: number;
+  remainingBudgetInr?: number;
   resetDate: string;
 }
 
@@ -55,8 +58,8 @@ export function SettingsView() {
             <div className="text-right">
               <span className="text-xs text-muted block">Current Cycle Spend</span>
               <span className="text-base font-bold text-emerald-400 font-mono">
-                ${quota.currentMonthSpendUsd.toFixed(4)}{" "}
-                <span className="text-xs text-muted font-normal">/ ${quota.monthlyBudgetUsd.toFixed(2)}</span>
+                ₹{quota.currentMonthSpendInr?.toFixed(2) ?? (quota.currentMonthSpendUsd * 87.5).toFixed(2)}{" "}
+                <span className="text-xs text-muted font-normal">/ ₹{quota.monthlyBudgetInr ?? Math.round(quota.monthlyBudgetUsd * 87.5)}</span>
               </span>
             </div>
           </div>
@@ -65,7 +68,7 @@ export function SettingsView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div className="space-y-1.5 bg-surface-2/40 p-3 rounded-lg border border-border-soft">
               <div className="flex justify-between text-xs font-mono">
-                <span className="text-muted">Dollar Budget</span>
+                <span className="text-muted">Monthly Rupee Budget</span>
                 <span className="font-semibold text-foreground">{quota.percentSpendUsed}% utilized</span>
               </div>
               <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
@@ -81,8 +84,8 @@ export function SettingsView() {
                 />
               </div>
               <div className="flex justify-between text-[10px] text-muted font-mono">
-                <span>${quota.remainingBudgetUsd.toFixed(2)} remaining</span>
-                <span>${quota.monthlyBudgetUsd.toFixed(2)} cap</span>
+                <span>₹{quota.remainingBudgetInr?.toFixed(2) ?? (quota.remainingBudgetUsd * 87.5).toFixed(2)} remaining</span>
+                <span>₹{quota.monthlyBudgetInr ?? Math.round(quota.monthlyBudgetUsd * 87.5)} cap</span>
               </div>
             </div>
 

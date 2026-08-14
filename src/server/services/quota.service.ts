@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { calculateLlmCost } from "@/lib/llm-pricing";
+import { calculateLlmCost, usdToInr } from "@/lib/llm-pricing";
 import { startOfMonth, endOfMonth, addMonths, format } from "date-fns";
 
 export class QuotaExceededError extends Error {
@@ -18,15 +18,18 @@ export interface UserUsageSummary {
   userId: string;
   role: "USER" | "ADMIN" | "SUPER_ADMIN";
   monthlyBudgetUsd: number;
+  monthlyBudgetInr: number;
   tokenQuotaMonthly: number;
   isQuotaBlocked: boolean;
   currentMonthSpendUsd: number;
+  currentMonthSpendInr: number;
   currentMonthTokens: number;
   totalCallsMonth: number;
   percentSpendUsed: number;
   percentTokensUsed: number;
   isExceeded: boolean;
   remainingBudgetUsd: number;
+  remainingBudgetInr: number;
   resetDate: string;
 }
 
@@ -101,20 +104,26 @@ export async function getUserUsageSummary(userId: string): Promise<UserUsageSumm
     (user.tokenQuotaMonthly > 0 && currentMonthTokens >= user.tokenQuotaMonthly);
 
   const remainingBudgetUsd = Math.max(0, user.monthlyBudgetUsd - currentMonthSpendUsd);
+  const currentMonthSpendInr = Math.round(usdToInr(currentMonthSpendUsd) * 100) / 100;
+  const monthlyBudgetInr = Math.round(usdToInr(user.monthlyBudgetUsd));
+  const remainingBudgetInr = Math.max(0, monthlyBudgetInr - currentMonthSpendInr);
 
   return {
     userId: user.id,
     role: user.role as "USER" | "ADMIN" | "SUPER_ADMIN",
     monthlyBudgetUsd: user.monthlyBudgetUsd,
+    monthlyBudgetInr,
     tokenQuotaMonthly: user.tokenQuotaMonthly,
     isQuotaBlocked: user.isQuotaBlocked,
     currentMonthSpendUsd: Math.round(currentMonthSpendUsd * 10000) / 10000,
+    currentMonthSpendInr,
     currentMonthTokens,
     totalCallsMonth,
     percentSpendUsed,
     percentTokensUsed,
     isExceeded,
     remainingBudgetUsd: Math.round(remainingBudgetUsd * 10000) / 10000,
+    remainingBudgetInr,
     resetDate: resetDateStr,
   };
 }

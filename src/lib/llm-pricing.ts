@@ -1,15 +1,27 @@
 /**
- * Standardized LLM Pricing Engine (Rates per 1 Million Tokens in USD)
+ * Standardized LLM Pricing Engine with Indian Rupee (₹ INR) & USD conversion
  */
 
+export const USD_TO_INR_RATE = 87.50; // Standard USD to INR conversion rate
+
 export interface ModelPricing {
-  inputPer1M: number;
-  outputPer1M: number;
+  inputPer1M: number; // in USD
+  outputPer1M: number; // in USD
+  inputPer1MInr: number; // in INR (₹)
+  outputPer1MInr: number; // in INR (₹)
   provider: "OpenAI" | "Anthropic" | "DeepSeek" | "Local / Self-Hosted" | "Custom";
   description: string;
 }
 
-export const LLM_PRICING_TABLE: Record<string, ModelPricing> = {
+const RAW_PRICING_TABLE: Record<
+  string,
+  {
+    inputPer1M: number;
+    outputPer1M: number;
+    provider: "OpenAI" | "Anthropic" | "DeepSeek" | "Local / Self-Hosted" | "Custom";
+    description: string;
+  }
+> = {
   // OpenAI Models
   "gpt-4o-mini": {
     inputPer1M: 0.15,
@@ -91,6 +103,17 @@ export const LLM_PRICING_TABLE: Record<string, ModelPricing> = {
   },
 };
 
+export const LLM_PRICING_TABLE: Record<string, ModelPricing> = Object.fromEntries(
+  Object.entries(RAW_PRICING_TABLE).map(([model, p]) => [
+    model,
+    {
+      ...p,
+      inputPer1MInr: Math.round(p.inputPer1M * USD_TO_INR_RATE * 100) / 100,
+      outputPer1MInr: Math.round(p.outputPer1M * USD_TO_INR_RATE * 100) / 100,
+    },
+  ])
+);
+
 /**
  * Calculates the exact cost in USD for an LLM invocation.
  */
@@ -102,12 +125,13 @@ export function calculateLlmCost(
   const normalizedModel = model.toLowerCase().trim();
   const pricing =
     LLM_PRICING_TABLE[normalizedModel] ||
-    // Fallback search by prefix or substring
     Object.entries(LLM_PRICING_TABLE).find(([key]) =>
       normalizedModel.includes(key)
     )?.[1] || {
-      inputPer1M: 0.50, // Conservative default
+      inputPer1M: 0.50,
       outputPer1M: 1.50,
+      inputPer1MInr: 43.75,
+      outputPer1MInr: 131.25,
       provider: "Custom",
       description: "Custom model",
     };
@@ -116,12 +140,45 @@ export function calculateLlmCost(
   const outputCost = (completionTokens / 1_000_000) * pricing.outputPer1M;
   const totalCost = inputCost + outputCost;
 
-  // Round to 6 decimal places (e.g. $0.000125)
   return Math.round(totalCost * 1_000_000) / 1_000_000;
 }
 
 /**
- * Returns formatted pricing info for all supported models.
+ * Converts USD amount to INR (₹)
+ */
+export function usdToInr(usdAmount: number): number {
+  return usdAmount * USD_TO_INR_RATE;
+}
+
+/**
+ * Formats a currency amount nicely in Indian Rupees (₹).
+ * e.g. ₹0.035, ₹12.50, ₹1,250.00
+ */
+export function formatInr(
+  amountInr: number,
+  options: { maxDecimals?: number; minDecimals?: number } = {}
+): string {
+  const maxDecimals = options.maxDecimals ?? (amountInr < 1 ? 4 : 2);
+  const minDecimals = options.minDecimals ?? (amountInr < 1 ? 2 : 2);
+
+  const formattedNumber = new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: minDecimals,
+    maximumFractionDigits: maxDecimals,
+  }).format(amountInr);
+
+  return `₹${formattedNumber}`;
+}
+
+/**
+ * Formats USD amount directly into Rupees (₹).
+ */
+export function formatUsdAsInr(usdAmount: number, maxDecimals: number = 4): string {
+  const inr = usdToInr(usdAmount);
+  return formatInr(inr, { maxDecimals });
+}
+
+/**
+ * Returns formatted pricing info for all supported models in Rupees.
  */
 export function getAllModelPricing() {
   return Object.entries(LLM_PRICING_TABLE).map(([model, pricing]) => ({

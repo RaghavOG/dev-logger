@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
-import { subDays, format, startOfDay, startOfMonth, endOfMonth, getDate, getDaysInMonth } from "date-fns";
+import { USD_TO_INR_RATE, usdToInr } from "@/lib/llm-pricing";
+import { subDays, format, startOfDay, startOfMonth, getDate, getDaysInMonth } from "date-fns";
 
 export interface AdminOverviewStats {
   totals: {
     totalSpendUsd: number;
+    totalSpendInr: number;
     totalTokens: number;
     promptTokens: number;
     completionTokens: number;
@@ -11,7 +13,9 @@ export interface AdminOverviewStats {
     activeUsersCount: number;
     avgLatencyMs: number;
     projectedMonthSpendUsd: number;
+    projectedMonthSpendInr: number;
     dailyRunRateUsd: number;
+    dailyRunRateInr: number;
     globalKillswitch: boolean;
   };
   modelBreakdown: Array<{
@@ -19,11 +23,13 @@ export interface AdminOverviewStats {
     callCount: number;
     totalTokens: number;
     costUsd: number;
+    costInr: number;
     percentCost: number;
   }>;
   dailyTrend: Array<{
     date: string;
     costUsd: number;
+    costInr: number;
     tokens: number;
     callCount: number;
   }>;
@@ -33,7 +39,9 @@ export interface AdminOverviewStats {
     email: string;
     role: string;
     monthlyBudgetUsd: number;
+    monthlyBudgetInr: number;
     currentMonthSpendUsd: number;
+    currentMonthSpendInr: number;
     percentUsed: number;
     totalTokens: number;
     isQuotaBlocked: boolean;
@@ -77,8 +85,9 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     }),
   ]);
 
-  const monthSpend = currentMonthAgg._sum.costUsd || 0;
-  const dailyRunRateUsd = currentDayOfMonth > 0 ? monthSpend / currentDayOfMonth : 0;
+  const monthSpendUsd = currentMonthAgg._sum.costUsd || 0;
+  const totalSpendUsd = overall._sum.costUsd || 0;
+  const dailyRunRateUsd = currentDayOfMonth > 0 ? monthSpendUsd / currentDayOfMonth : 0;
   const projectedMonthSpendUsd = dailyRunRateUsd * daysInCurrentMonth;
   const globalKillswitch = killswitchSetting?.value === "true";
 
@@ -99,8 +108,6 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     },
   });
 
-  const totalSpend = overall._sum.costUsd || 0;
-
   const modelBreakdown = modelGroups.map((g: any) => {
     const cost = g._sum?.costUsd || 0;
     return {
@@ -108,7 +115,8 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
       callCount: g._count?.id || 0,
       totalTokens: g._sum?.totalTokens || 0,
       costUsd: Math.round(cost * 10000) / 10000,
-      percentCost: totalSpend > 0 ? Math.round((cost / totalSpend) * 100) : 0,
+      costInr: Math.round(usdToInr(cost) * 100) / 100,
+      percentCost: totalSpendUsd > 0 ? Math.round((cost / totalSpendUsd) * 100) : 0,
     };
   });
 
@@ -144,6 +152,7 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
   const dailyTrend = Array.from(dayMap.entries()).map(([date, data]) => ({
     date,
     costUsd: Math.round(data.costUsd * 10000) / 10000,
+    costInr: Math.round(usdToInr(data.costUsd) * 100) / 100,
     tokens: data.tokens,
     callCount: data.callCount,
   }));
@@ -169,10 +178,10 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
 
   const topSpenders = users
     .map((u) => {
-      const spend = u.llmCallLogs.reduce((acc: number, c: { costUsd: number }) => acc + c.costUsd, 0);
+      const spendUsd = u.llmCallLogs.reduce((acc: number, c: { costUsd: number }) => acc + c.costUsd, 0);
       const tokens = u.llmCallLogs.reduce((acc: number, c: { totalTokens: number }) => acc + c.totalTokens, 0);
       const percentUsed =
-        u.monthlyBudgetUsd > 0 ? Math.min(100, Math.round((spend / u.monthlyBudgetUsd) * 100)) : 0;
+        u.monthlyBudgetUsd > 0 ? Math.min(100, Math.round((spendUsd / u.monthlyBudgetUsd) * 100)) : 0;
 
       return {
         userId: u.id,
@@ -180,7 +189,9 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
         email: u.email,
         role: u.role,
         monthlyBudgetUsd: u.monthlyBudgetUsd,
-        currentMonthSpendUsd: Math.round(spend * 10000) / 10000,
+        monthlyBudgetInr: Math.round(usdToInr(u.monthlyBudgetUsd)),
+        currentMonthSpendUsd: Math.round(spendUsd * 10000) / 10000,
+        currentMonthSpendInr: Math.round(usdToInr(spendUsd) * 100) / 100,
         percentUsed,
         totalTokens: tokens,
         isQuotaBlocked: u.isQuotaBlocked,
@@ -191,7 +202,8 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
 
   return {
     totals: {
-      totalSpendUsd: Math.round((overall._sum.costUsd || 0) * 10000) / 10000,
+      totalSpendUsd: Math.round(totalSpendUsd * 10000) / 10000,
+      totalSpendInr: Math.round(usdToInr(totalSpendUsd) * 100) / 100,
       totalTokens: overall._sum.totalTokens || 0,
       promptTokens: overall._sum.promptTokens || 0,
       completionTokens: overall._sum.completionTokens || 0,
@@ -199,7 +211,9 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
       activeUsersCount,
       avgLatencyMs: Math.round(overall._avg.latencyMs || 0),
       projectedMonthSpendUsd: Math.round(projectedMonthSpendUsd * 100) / 100,
+      projectedMonthSpendInr: Math.round(usdToInr(projectedMonthSpendUsd) * 100) / 100,
       dailyRunRateUsd: Math.round(dailyRunRateUsd * 1000) / 1000,
+      dailyRunRateInr: Math.round(usdToInr(dailyRunRateUsd) * 100) / 100,
       globalKillswitch,
     },
     modelBreakdown,
@@ -256,10 +270,10 @@ export async function getAdminUsersList(options?: {
   ]);
 
   const mappedUsers = users.map((u) => {
-    const spend = u.llmCallLogs.reduce((acc: number, c: { costUsd: number }) => acc + c.costUsd, 0);
+    const spendUsd = u.llmCallLogs.reduce((acc: number, c: { costUsd: number }) => acc + c.costUsd, 0);
     const tokens = u.llmCallLogs.reduce((acc: number, c: { totalTokens: number }) => acc + c.totalTokens, 0);
     const percentUsed =
-      u.monthlyBudgetUsd > 0 ? Math.min(100, Math.round((spend / u.monthlyBudgetUsd) * 100)) : 0;
+      u.monthlyBudgetUsd > 0 ? Math.min(100, Math.round((spendUsd / u.monthlyBudgetUsd) * 100)) : 0;
 
     return {
       id: u.id,
@@ -267,9 +281,11 @@ export async function getAdminUsersList(options?: {
       email: u.email,
       role: u.role,
       monthlyBudgetUsd: u.monthlyBudgetUsd,
+      monthlyBudgetInr: Math.round(usdToInr(u.monthlyBudgetUsd)),
       tokenQuotaMonthly: u.tokenQuotaMonthly,
       isQuotaBlocked: u.isQuotaBlocked,
-      currentSpendUsd: Math.round(spend * 10000) / 10000,
+      currentSpendUsd: Math.round(spendUsd * 10000) / 10000,
+      currentSpendInr: Math.round(usdToInr(spendUsd) * 100) / 100,
       totalTokens: tokens,
       totalCalls: u.llmCallLogs.length,
       percentUsed,
@@ -319,14 +335,24 @@ export async function getUserDetailedUsage(userId: string) {
   ]);
 
   return {
-    user,
-    recentLogs: logs,
-    modelsUsed: modelGroups.map((g: any) => ({
-      model: g.model,
-      count: g._count.id,
-      costUsd: Math.round((g._sum.costUsd || 0) * 10000) / 10000,
-      tokens: g._sum.totalTokens || 0,
+    user: {
+      ...user,
+      monthlyBudgetInr: Math.round(usdToInr(user.monthlyBudgetUsd)),
+    },
+    recentLogs: logs.map((l: any) => ({
+      ...l,
+      costInr: Math.round(usdToInr(l.costUsd) * 10000) / 10000,
     })),
+    modelsUsed: modelGroups.map((g: any) => {
+      const costUsd = g._sum.costUsd || 0;
+      return {
+        model: g.model,
+        count: g._count.id,
+        costUsd: Math.round(costUsd * 10000) / 10000,
+        costInr: Math.round(usdToInr(costUsd) * 100) / 100,
+        tokens: g._sum.totalTokens || 0,
+      };
+    }),
   };
 }
 
@@ -373,7 +399,10 @@ export async function updateUserQuotaAndRole(
     });
   }
 
-  return updatedUser;
+  return {
+    ...updatedUser,
+    monthlyBudgetInr: Math.round(usdToInr(updatedUser.monthlyBudgetUsd)),
+  };
 }
 
 export async function getLlmAuditLogs(options?: {
@@ -426,6 +455,7 @@ export async function getLlmAuditLogs(options?: {
       completionTokens: l.completionTokens,
       totalTokens: l.totalTokens,
       costUsd: l.costUsd,
+      costInr: Math.round(usdToInr(l.costUsd) * 10000) / 10000,
       latencyMs: l.latencyMs,
       status: l.status,
       errorMessage: l.errorMessage,
@@ -458,7 +488,8 @@ export async function exportLlmAuditLogsCsv(): Promise<string> {
     "Prompt Tokens",
     "Completion Tokens",
     "Total Tokens",
-    "Cost USD",
+    "Cost INR (₹)",
+    "Cost USD ($)",
     "Latency MS",
     "Status",
     "Timestamp",
@@ -473,6 +504,7 @@ export async function exportLlmAuditLogsCsv(): Promise<string> {
     l.promptTokens,
     l.completionTokens,
     l.totalTokens,
+    usdToInr(l.costUsd).toFixed(4),
     l.costUsd.toFixed(6),
     l.latencyMs,
     `"${l.status}"`,
