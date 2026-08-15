@@ -37,9 +37,9 @@ export interface QuerySource {
   repoName?: string;
 }
 
-const LOG_CONTEXT_LIMIT = 15;
-const NOTE_CONTEXT_LIMIT = 6;
-const WORK_ITEM_CONTEXT_LIMIT = 8;
+const LOG_CONTEXT_LIMIT = 20;
+const NOTE_CONTEXT_LIMIT = 8;
+const WORK_ITEM_CONTEXT_LIMIT = 15;
 
 /**
  * Answer a natural-language question about the developer's logged work.
@@ -73,6 +73,7 @@ export async function answerQuestion(
       }),
       prisma.note.findMany({
         where: { userId, ...repoFilter },
+        orderBy: { updatedAt: "desc" },
         take: 200,
         include: { repo: { select: { name: true } } },
       }),
@@ -119,18 +120,29 @@ export async function answerQuestion(
   for (const n of notes) if (n.repo) repoNames.set(n.repoId!, n.repo.name);
   for (const w of workItems) if (w.repo) repoNames.set(w.repoId!, w.repo.name);
 
-  const logContext = topLogs
-    .filter((s) => s.score > 0)
+  // If semantic / keyword search matched items, use them; otherwise fallback to recent logs
+  const scoredLogs = topLogs.filter((s) => s.score > 0);
+  const effectiveLogs = scoredLogs.length > 0
+    ? scoredLogs.map((s) => s.item)
+    : logs.slice(0, 10); // Fallback: recent logs
+
+  const logContext = effectiveLogs
     .map(
-      ({ item: l }) =>
-        `- [${format(l.date, "yyyy-MM-dd")}]${l.repo ? ` (${l.repo.name})` : ""}: ${l.content}`
+      (l) =>
+        `- [${format(l.date, "yyyy-MM-dd")}]${l.repo ? ` (${l.repo.name})` : ""}${
+          l.workItem ? ` [${l.workItem.type}: ${l.workItem.title}]` : ""
+        }: ${l.content}`
     )
     .join("\n");
 
-  const noteContext = topNotes
-    .filter((s) => s.score > 0)
+  const scoredNotes = topNotes.filter((s) => s.score > 0);
+  const effectiveNotes = scoredNotes.length > 0
+    ? scoredNotes.map((s) => s.item)
+    : notes.slice(0, 5);
+
+  const noteContext = effectiveNotes
     .map(
-      ({ item: n }) =>
+      (n) =>
         `### ${n.title}${n.repo ? ` (${n.repo.name})` : ""}\n${n.content}`
     )
     .join("\n\n");
@@ -153,7 +165,7 @@ export async function answerQuestion(
 
   const statsContext = repoStats
     .map((s) => {
-      const name = s.repoId ? (repoNames.get(s.repoId) ?? "unknown") : "(no repo)";
+      const name = s.repoId ? (repoNames.get(s.repoId) ?? "unknown") : "(unassigned / direct logs)";
       const fromDate = s._min.date ? format(s._min.date, "yyyy-MM-dd") : "?";
       const toDate = s._max.date ? format(s._max.date, "yyyy-MM-dd") : "?";
       return `- ${name}: ${s._count} log entries between ${fromDate} and ${toDate}`;
@@ -171,16 +183,16 @@ export async function answerQuestion(
   const contextBlock = `## Activity overview
 ${statsContext || "(none)"}
 
-## Work items (bugs / stories / tasks)
+## Log entries (daily developer logs)
+${logContext || "(none)"}
+
+## Work items (synced Azure DevOps & GitHub tasks/bugs)
 ${workItemContext || "(none)"}
 
 ## Most relevant work item details
 ${workItemDetailContext || "(none)"}
 
-## Most relevant log entries
-${logContext || "(none)"}
-
-## Most relevant notes
+## Most relevant engineering notes
 ${noteContext || "(none)"}`;
 
   let completion;
@@ -189,12 +201,13 @@ ${noteContext || "(none)"}`;
       [
         {
           role: "system",
-          content: `You are DevLogger, an assistant that answers questions about a developer's own work history using only the provided context (their daily work logs, notes, and work items). Today is ${today}.
+          content: `You are DevLogger, an intelligent engineering memory assistant that answers questions about a developer's own work history using the provided context (daily work logs, notes, and work items). Today is ${today}.
 
 Rules:
-- Base every claim on the context. If the context does not contain the answer, say so plainly.
-- When referencing work, mention the date and repo so the developer can find it.
-- Be concise and concrete. Use bullet points for lists of work done.
+- Base every claim on the context provided below.
+- Treat daily log entries as the developer's logged work, even if they are not explicitly linked to a repository or external work item ticket.
+- When referencing work, mention the date and context so the developer can easily find it.
+- Be concise, direct, and structured. Use markdown bullet points for lists of work.
 - If the user asks a follow-up, use the conversation history plus the fresh context below.`,
         },
         ...historyMessages,
@@ -235,31 +248,25 @@ ${input.question}`,
   });
 
   const sources: QuerySource[] = [
-    ...topLogs
-      .filter((s) => s.score > 0)
-      .map(({ item: l }) => ({
-        kind: "log" as const,
-        id: l.id,
-        title: l.content.slice(0, 80),
-        date: format(l.date, "yyyy-MM-dd"),
-        repoName: l.repo?.name,
-      })),
-    ...topNotes
-      .filter((s) => s.score > 0)
-      .map(({ item: n }) => ({
-        kind: "note" as const,
-        id: n.id,
-        title: n.title,
-        repoName: n.repo?.name,
-      })),
-    ...topWorkItems
-      .filter((s) => s.score > 0)
-      .map(({ item: w }) => ({
-        kind: "workItem" as const,
-        id: w.id,
-        title: w.title,
-        repoName: w.repo?.name,
-      })),
+    ...effectiveLogs.slice(0, 6).map((l) => ({
+      kind: "log" as const,
+      id: l.id,
+      title: l.content.slice(0, 80),
+      date: format(l.date, "yyyy-MM-dd"),
+      repoName: l.repo?.name,
+    })),
+    ...effectiveNotes.slice(0, 4).map((n) => ({
+      kind: "note" as const,
+      id: n.id,
+      title: n.title,
+      repoName: n.repo?.name,
+    })),
+    ...workItems.slice(0, 4).map((w) => ({
+      kind: "workItem" as const,
+      id: w.id,
+      title: `${w.type}: ${w.title}`,
+      repoName: w.repo?.name,
+    })),
   ];
 
   return {
@@ -273,9 +280,9 @@ ${input.question}`,
 function keywordFallback<T>(
   query: string,
   items: T[],
-  getText: (item: T) => string,
+  toText: (item: T) => string,
   limit: number
-): { item: T; score: number }[] {
+): Array<{ item: T; score: number }> {
   const terms = query
     .toLowerCase()
     .split(/\s+/)
@@ -285,14 +292,15 @@ function keywordFallback<T>(
     return items.slice(0, limit).map((item) => ({ item, score: 0 }));
   }
 
-  const scored = items.map((item) => {
-    const text = getText(item).toLowerCase();
-    let matches = 0;
-    for (const term of terms) {
-      if (text.includes(term)) matches++;
-    }
-    return { item, score: matches / terms.length };
-  });
-
-  return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+  return items
+    .map((item) => {
+      const text = toText(item).toLowerCase();
+      let matches = 0;
+      for (const term of terms) {
+        if (text.includes(term)) matches++;
+      }
+      return { item, score: matches / terms.length };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
 }

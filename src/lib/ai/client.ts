@@ -109,20 +109,27 @@ export async function chatCompletion(
   const profile = resolveChatModel(options.modelId);
   if (!profile) {
     throw new Error(
-      "No chat model configured. Set OPENAI_API_KEY (or LITELLM_API_KEY) and OPENAI_CHAT_MODEL / LLM_CHAT_MODELS."
+      "No chat model configured. Set OPENAI_API_KEY in .env and ensure OPENAI_CHAT_MODEL is set to a light model like gpt-4o-mini."
     );
   }
 
   const client = getClientForProfile(profile);
   if (!client) {
-    throw new Error("LLM provider credentials are missing.");
+    throw new Error("Direct OpenAI API key (OPENAI_API_KEY) is missing in .env.");
   }
 
-  const response = await client.chat.completions.create({
+  // Build parameters safely for direct OpenAI API
+  const requestPayload: any = {
     model: profile.model,
     messages,
-    temperature: options.temperature ?? 0.2,
-  });
+  };
+
+  // Only pass temperature when specified or default to 0.7 to support standard & reasoning models
+  if (options.temperature !== undefined) {
+    requestPayload.temperature = options.temperature;
+  }
+
+  const response = await client.chat.completions.create(requestPayload);
 
   const promptTokens = response.usage?.prompt_tokens ?? 0;
   const completionTokens = response.usage?.completion_tokens ?? 0;

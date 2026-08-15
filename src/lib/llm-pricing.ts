@@ -147,26 +147,37 @@ export function calculateLlmCost(
  * Converts USD amount to INR (₹)
  */
 export function usdToInr(usdAmount: number): number {
-  return usdAmount * USD_TO_INR_RATE;
+  return (usdAmount || 0) * USD_TO_INR_RATE;
 }
 
 /**
  * Formats a currency amount nicely in Indian Rupees (₹).
+ * Handles all fraction digit bounds safely (minimum <= maximum <= 20).
  * e.g. ₹0.035, ₹12.50, ₹1,250.00
  */
 export function formatInr(
   amountInr: number,
   options: { maxDecimals?: number; minDecimals?: number } = {}
 ): string {
-  const maxDecimals = options.maxDecimals ?? (amountInr < 1 ? 4 : 2);
-  const minDecimals = options.minDecimals ?? (amountInr < 1 ? 2 : 2);
+  const safeAmount = Number.isFinite(amountInr) ? amountInr : 0;
+  
+  const rawMax = options.maxDecimals !== undefined ? options.maxDecimals : (safeAmount < 1 ? 4 : 2);
+  const rawMin = options.minDecimals !== undefined ? options.minDecimals : Math.min(rawMax, (safeAmount < 1 ? 2 : 2));
 
-  const formattedNumber = new Intl.NumberFormat("en-IN", {
-    minimumFractionDigits: minDecimals,
-    maximumFractionDigits: maxDecimals,
-  }).format(amountInr);
+  // Ensure 0 <= minDecimals <= maxDecimals <= 20
+  const maxDecimals = Math.max(0, Math.min(20, rawMax));
+  const minDecimals = Math.max(0, Math.min(maxDecimals, rawMin));
 
-  return `₹${formattedNumber}`;
+  try {
+    const formattedNumber = new Intl.NumberFormat("en-IN", {
+      minimumFractionDigits: minDecimals,
+      maximumFractionDigits: maxDecimals,
+    }).format(safeAmount);
+
+    return `₹${formattedNumber}`;
+  } catch {
+    return `₹${safeAmount.toFixed(maxDecimals)}`;
+  }
 }
 
 /**

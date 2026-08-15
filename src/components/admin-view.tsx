@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { useToast } from "@/components/toast-provider";
 import { getAllModelPricing, formatInr, usdToInr } from "@/lib/llm-pricing";
@@ -96,7 +97,26 @@ interface LlmLogEntry {
 
 export function AdminView() {
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<"overview" | "users" | "logs" | "pricing" | "settings">("overview");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const urlTab = searchParams.get("tab") as "overview" | "users" | "logs" | "pricing" | "settings" | null;
+  const initialTab = urlTab && ["overview", "users", "logs", "pricing", "settings"].includes(urlTab)
+    ? urlTab
+    : "overview";
+
+  const [activeTab, setActiveTab] = useState<"overview" | "users" | "logs" | "pricing" | "settings">(initialTab);
+
+  useEffect(() => {
+    if (urlTab && ["overview", "users", "logs", "pricing", "settings"].includes(urlTab) && urlTab !== activeTab) {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab]);
+
+  const handleTabChange = (tabId: "overview" | "users" | "logs" | "pricing" | "settings") => {
+    setActiveTab(tabId);
+    router.replace(`/admin?tab=${tabId}`, { scroll: false });
+  };
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [logs, setLogs] = useState<LlmLogEntry[]>([]);
@@ -360,7 +380,7 @@ export function AdminView() {
           <button
             key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id as any)}
+            onClick={() => handleTabChange(tab.id as any)}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               activeTab === tab.id
                 ? "bg-accent text-white shadow-sm"

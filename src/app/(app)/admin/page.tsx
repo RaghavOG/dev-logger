@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AdminView } from "@/components/admin-view";
 
 export const metadata = {
@@ -6,5 +7,9 @@ export const metadata = {
 };
 
 export default function AdminPage() {
-  return <AdminView />;
+  return (
+    <Suspense fallback={<div className="skeleton mx-auto h-40 max-w-6xl rounded-xl" />}>
+      <AdminView />
+    </Suspense>
+  );
 }

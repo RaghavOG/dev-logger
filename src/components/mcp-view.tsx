@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ApiKeysManager } from "@/components/api-keys-manager";
 import { useToast } from "@/components/toast-provider";
 
@@ -58,9 +59,9 @@ const MCP_TOOLS: ToolItem[] = [
   {
     name: "devlogger_update_log",
     category: "Logging & Notes",
-    description: "Update an existing log entry's content or tags and re-sync knowledge graph.",
-    params: ["logId (required)", "content (optional)", "tags (optional)"],
-    examplePrompt: "Update my last log entry to include the tag #performance.",
+    description: "Update an existing log entry's text, tags, or repo assignment.",
+    params: ["id (required)", "content (optional)", "repoName (optional)", "tags (optional)"],
+    examplePrompt: "Update my log #clxx99 with tags ['redis', 'hotfix'].",
   },
   {
     name: "devlogger_delete_log",
@@ -72,9 +73,9 @@ const MCP_TOOLS: ToolItem[] = [
   {
     name: "devlogger_create_note",
     category: "Logging & Notes",
-    description: "Save an architectural markdown note, RFC, or runbook linked to a repository.",
+    description: "Save an architectural note, decision record, or system incident debugging guide.",
     params: ["title (required)", "content (required)", "repoName (optional)", "tags (optional)"],
-    examplePrompt: "Create a note titled 'Token Refresh Architecture' explaining our 15-minute rotation window.",
+    examplePrompt: "Save a note: 'Auth Service Architecture RFC' explaining the new OAuth token refresh flow.",
   },
   {
     name: "devlogger_list_notes",
@@ -84,9 +85,9 @@ const MCP_TOOLS: ToolItem[] = [
     examplePrompt: "List all notes and runbooks written for user-service.",
   },
   {
-    name: "devlogger_get_standup",
+    name: "devlogger_generate_standup",
     category: "Sync & Standup",
-    description: "Generate structured daily standup recap based on yesterday and today's work.",
+    description: "Auto-compile formatted 3-bullet daily standup from yesterday's logs & active tickets.",
     params: [],
     examplePrompt: "Generate my daily standup update for today's scrum.",
   },
@@ -115,9 +116,28 @@ const MCP_TOOLS: ToolItem[] = [
 
 export function McpView() {
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<"remote" | "cursor_local" | "vscode_local" | "claude_local">("remote");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const urlTab = searchParams.get("tab") as "remote" | "cursor_local" | "vscode_local" | "claude_local" | null;
+  const initialTab = urlTab && ["remote", "cursor_local", "vscode_local", "claude_local"].includes(urlTab)
+    ? urlTab
+    : "remote";
+
+  const [activeTab, setActiveTab] = useState<"remote" | "cursor_local" | "vscode_local" | "claude_local">(initialTab);
   const [copied, setCopied] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
+
+  useEffect(() => {
+    if (urlTab && ["remote", "cursor_local", "vscode_local", "claude_local"].includes(urlTab) && urlTab !== activeTab) {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab]);
+
+  const handleTabChange = (tab: "remote" | "cursor_local" | "vscode_local" | "claude_local") => {
+    setActiveTab(tab);
+    router.replace(`/mcp?tab=${tab}`, { scroll: false });
+  };
 
   const remoteEndpointConfig = JSON.stringify(
     {
@@ -237,7 +257,7 @@ export function McpView() {
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 rounded-xl border border-border-soft bg-surface-2 p-1 text-xs">
             <button
               type="button"
-              onClick={() => setActiveTab("remote")}
+              onClick={() => handleTabChange("remote")}
               className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
                 activeTab === "remote"
                   ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
@@ -248,36 +268,36 @@ export function McpView() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("cursor_local")}
+              onClick={() => handleTabChange("cursor_local")}
               className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
                 activeTab === "cursor_local"
                   ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
                   : "text-muted hover:text-foreground"
               }`}
             >
-              Cursor (Local Dev)
+              Cursor IDE
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("vscode_local")}
+              onClick={() => handleTabChange("vscode_local")}
               className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
                 activeTab === "vscode_local"
                   ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
                   : "text-muted hover:text-foreground"
               }`}
             >
-              VS Code (Local Dev)
+              VS Code / Copilot
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("claude_local")}
+              onClick={() => handleTabChange("claude_local")}
               className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
                 activeTab === "claude_local"
                   ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
                   : "text-muted hover:text-foreground"
               }`}
             >
-              Claude (Local Dev)
+              Claude Desktop
             </button>
           </div>
         </div>

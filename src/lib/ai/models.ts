@@ -8,7 +8,7 @@ export interface ModelProfile {
   label: string;
   model: string;
   kind: ModelKind;
-  /** OpenAI-compatible base URL; falls back to the default provider URL */
+  /** OpenAI-compatible base URL; falls back to default OpenAI when unset */
   baseUrl?: string;
   /** API key; falls back to the default provider key */
   apiKey?: string;
@@ -19,17 +19,29 @@ export interface ProviderCredentials {
   baseUrl?: string;
 }
 
-/** Default OpenAI-compatible credentials (OpenAI direct or LiteLLM gateway). */
+/**
+ * Direct OpenAI provider credentials.
+ * LiteLLM and custom AI gateway fallbacks are commented out / disabled by default
+ * to ensure direct, light OpenAI calls without gateway parameter restriction errors.
+ */
 export function getDefaultProvider(): ProviderCredentials | null {
-  const apiKey =
-    env.OPENAI_API_KEY ?? env.LITELLM_API_KEY ?? env.LLM_API_KEY ?? null;
+  // Direct OpenAI API key prioritised
+  const apiKey = env.OPENAI_API_KEY ?? null;
+  
+  /*
+  // Commented out LiteLLM / AI Gateway fallback:
+  // env.LITELLM_API_KEY ?? env.LLM_API_KEY ?? null;
+  */
+
   if (!apiKey) return null;
 
-  const baseUrl =
-    env.OPENAI_BASE_URL ??
-    env.LITELLM_BASE_URL ??
-    env.LLM_BASE_URL ??
-    undefined;
+  // Direct OpenAI base URL (defaults to standard https://api.openai.com/v1 if not specified)
+  const baseUrl = env.OPENAI_BASE_URL ?? undefined;
+
+  /*
+  // Commented out LiteLLM / AI Gateway base URL fallback:
+  // env.LITELLM_BASE_URL ?? env.LLM_BASE_URL ?? undefined;
+  */
 
   return { apiKey, baseUrl };
 }
@@ -50,25 +62,27 @@ function parseModelsJson(raw: string | undefined, kind: ModelKind): ModelProfile
   }
 }
 
-/** Build the chat model registry from env (JSON list + ai-cortex named aliases). */
+/** Build the chat model registry using light models (gpt-4o-mini / gpt-3.5-turbo). */
 export function getChatModels(): ModelProfile[] {
   const fromJson = parseModelsJson(env.LLM_CHAT_MODELS, "chat");
   if (fromJson.length > 0) return fromJson;
 
   const models: ModelProfile[] = [];
 
-  if (env.LLM_MODEL_MEDIUM || env.OPENAI_CHAT_MODEL) {
-    models.push({
-      id: "medium",
-      label: "Medium (default)",
-      model: env.LLM_MODEL_MEDIUM ?? env.OPENAI_CHAT_MODEL,
-      kind: "chat",
-    });
-  }
+  // Default to light, fast model (gpt-4o-mini)
+  const primaryModel = env.OPENAI_CHAT_MODEL ?? "gpt-4o-mini";
+
+  models.push({
+    id: "medium",
+    label: "Light Chat (gpt-4o-mini)",
+    model: primaryModel,
+    kind: "chat",
+  });
+
   if (env.LLM_MODEL_STRONG) {
     models.push({
       id: "strong",
-      label: "Strong",
+      label: "Strong Chat",
       model: env.LLM_MODEL_STRONG,
       kind: "chat",
     });
@@ -77,15 +91,15 @@ export function getChatModels(): ModelProfile[] {
   return models;
 }
 
-/** Build the embedding model registry from env. */
+/** Build the embedding model registry using light embeddings. */
 export function getEmbeddingModels(): ModelProfile[] {
   const fromJson = parseModelsJson(env.LLM_EMBEDDING_MODELS, "embedding");
   if (fromJson.length > 0) return fromJson;
 
-  const model = env.LLM_MODEL_EMBEDDING ?? env.OPENAI_EMBEDDING_MODEL;
+  const model = env.OPENAI_EMBEDDING_MODEL ?? "text-embedding-3-small";
   if (!model) return [];
 
-  return [{ id: "default", label: "Default embedding", model, kind: "embedding" }];
+  return [{ id: "default", label: "Default embedding (text-embedding-3-small)", model, kind: "embedding" }];
 }
 
 export function resolveChatModel(modelId?: string): ModelProfile | null {

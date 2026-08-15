@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { api } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
+import { MarkdownContent } from "@/components/markdown-content";
 import type {
   ChatMessageDto,
   ConversationDetailDto,
@@ -16,15 +18,17 @@ const MODEL_STORAGE_KEY = "devlogger-chat-model";
 const CONVERSATION_STORAGE_KEY = "devlogger-active-conversation";
 
 const SUGGESTED_PROMPTS = [
-  "What did I work on last week?",
-  "Summarize bugs I fixed recently",
-  "Which repos have I logged the most work in?",
-  "Did I ever fix a pagination or caching issue?",
+  "What did I work on recently?",
+  "Summarize bugs and tasks I worked on",
+  "Which repos or areas have I logged the most work in?",
+  "Did I ever fix an authentication or caching issue?",
 ];
 
 export function AskView() {
+  const { showToast } = useToast();
   const [conversations, setConversations] = useState<ConversationSummaryDto[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const activeIdRef = useRef<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
   const [title, setTitle] = useState("New chat");
   const [draft, setDraft] = useState("");
@@ -37,6 +41,11 @@ export function AskView() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Sync ref with state
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
 
   const refreshList = useCallback(async () => {
     try {
@@ -51,6 +60,7 @@ export function AskView() {
     try {
       const detail = await api<ConversationDetailDto>(`/api/conversations/${id}`);
       setActiveId(detail.id);
+      activeIdRef.current = detail.id;
       setTitle(detail.title);
       setMessages(detail.messages);
       if (detail.repoId) setRepoId(detail.repoId);
@@ -86,6 +96,7 @@ export function AskView() {
 
   const startNewChat = () => {
     setActiveId(null);
+    activeIdRef.current = null;
     setMessages([]);
     setTitle("New chat");
     setDraft("");
@@ -97,6 +108,8 @@ export function AskView() {
     const question = (text ?? draft).trim();
     if (!question || busy) return;
     setDraft("");
+
+    const currentConvId = activeIdRef.current;
 
     const optimisticUser: ChatMessageDto = {
       id: `temp-${Date.now()}`,
@@ -112,13 +125,14 @@ export function AskView() {
         method: "POST",
         body: {
           question,
-          conversationId: activeId ?? undefined,
+          conversationId: currentConvId ?? undefined,
           repoId: repoId || undefined,
           chatModelId: chatModelId || undefined,
         },
       });
 
       setActiveId(result.conversationId);
+      activeIdRef.current = result.conversationId;
       localStorage.setItem(CONVERSATION_STORAGE_KEY, result.conversationId);
 
       const assistant: ChatMessageDto = {
@@ -136,7 +150,9 @@ export function AskView() {
         assistant,
       ]);
 
-      if (!activeId) setTitle(question.length > 56 ? `${question.slice(0, 56)}…` : question);
+      if (!currentConvId) {
+        setTitle(question.length > 56 ? `${question.slice(0, 56)}…` : question);
+      }
       refreshList();
     } catch (e) {
       setMessages((prev) => [
@@ -251,7 +267,7 @@ export function AskView() {
               <div>
                 <p className="text-sm font-medium">Ask about your work history</p>
                 <p className="mt-1 text-sm text-muted">
-                  Conversations are saved — come back anytime or ask follow-ups.
+                  Conversations maintain full history and context across all turns.
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
@@ -270,7 +286,7 @@ export function AskView() {
           )}
 
           {messages.map((message) => (
-            <MessageBubble key={message.id} message={message} />
+            <MessageBubble key={message.id} message={message} onCopy={() => showToast("Copied to clipboard!", "success")} />
           ))}
 
           {busy && (
@@ -290,7 +306,7 @@ export function AskView() {
               <select
                 value={chatModelId}
                 onChange={(e) => onModelChange(e.target.value)}
-                className="input w-36 text-xs"
+                className="input w-44 text-xs"
               >
                 {models.chat.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -336,43 +352,116 @@ export function AskView() {
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessageDto }) {
+function MessageBubble({
+  message,
+  onCopy,
+}: {
+  message: ChatMessageDto;
+  onCopy?: () => void;
+}) {
   const isUser = message.role === "user";
+  const [copied, setCopied] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      if (onCopy) onCopy();
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const formattedTime = message.createdAt
+    ? format(new Date(message.createdAt), "h:mm a")
+    : "";
+
+  const fullTimestamp = message.createdAt
+    ? format(new Date(message.createdAt), "MMM d, yyyy · h:mm:ss a")
+    : "";
+
   return (
     <div
-      className={`animate-fade-up max-w-[88%] ${
+      className={`group animate-fade-up max-w-[88%] ${
         isUser ? "ml-auto" : "mr-auto"
       }`}
     >
       <div
-        className={`card p-4 ${
-          isUser ? "border-accent/40 bg-accent-soft" : ""
+        className={`card p-4 transition-all ${
+          isUser ? "border-accent/40 bg-accent-soft" : "bg-surface"
         }`}
       >
-        <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
-        {message.model && (
-          <p className="mt-2 text-[10px] text-muted">via {message.model}</p>
-        )}
+        {/* Message Content with Markdown Formatting */}
+        <div>
+          {isUser ? (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+          ) : (
+            <MarkdownContent content={message.content} />
+          )}
+        </div>
+
+        {/* Collapsible Sources Dropdown (Default Off) */}
         {message.sources && message.sources.length > 0 && (
-          <div className="mt-3 border-t border-border-soft pt-2">
-            <p className="mb-1.5 text-xs font-medium text-muted">Sources</p>
-            <ul className="flex flex-col gap-1.5">
-              {message.sources.slice(0, 8).map((source) => (
-                <li
-                  key={`${source.kind}-${source.id}`}
-                  className="rounded-md bg-surface-2 px-2 py-1 text-xs text-muted"
-                >
-                  <span className="badge mr-1.5 bg-background text-muted">{source.kind}</span>
-                  {source.date && <span className="mr-1">{source.date}</span>}
-                  {source.repoName && (
-                    <span className="mr-1 text-accent">{source.repoName}</span>
-                  )}
-                  <span className="text-foreground/80">{source.title}</span>
-                </li>
-              ))}
-            </ul>
+          <div className="mt-3 border-t border-border-soft/60 pt-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setSourcesOpen((o) => !o)}
+              className="flex items-center gap-1.5 text-muted hover:text-foreground text-[11px] font-medium transition-colors"
+            >
+              <span>{sourcesOpen ? "▼" : "▶"}</span>
+              <span>Sources ({message.sources.length})</span>
+            </button>
+
+            {sourcesOpen && (
+              <ul className="mt-2 flex flex-col gap-1.5 animate-fade-up">
+                {message.sources.slice(0, 8).map((source) => (
+                  <li
+                    key={`${source.kind}-${source.id}`}
+                    className="rounded-md bg-surface-2 px-2.5 py-1.5 text-xs text-muted"
+                  >
+                    <span className="badge mr-1.5 bg-background text-muted uppercase text-[10px]">
+                      {source.kind}
+                    </span>
+                    {source.date && <span className="mr-1 font-mono text-[11px]">{source.date}</span>}
+                    {source.repoName && (
+                      <span className="mr-1 text-accent font-mono">{source.repoName}</span>
+                    )}
+                    <span className="text-foreground/90">{source.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
+
+        {/* Footer Meta: Model, Timestamp & Copy Button */}
+        <div className="mt-2.5 flex items-center justify-between border-t border-border-soft/40 pt-1.5 text-[10px] text-muted">
+          <span>{message.model ? `via ${message.model}` : isUser ? "You" : "DevLogger AI"}</span>
+
+          <div className="flex items-center gap-2">
+            {formattedTime && (
+              <span title={fullTimestamp} className="font-mono cursor-default">
+                {formattedTime}
+              </span>
+            )}
+
+            {/* Copy Button alongside time */}
+            <button
+              type="button"
+              onClick={handleCopy}
+              title="Copy message text"
+              className="rounded px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              {copied ? (
+                <span className="text-emerald-400 font-bold">✓ Copied</span>
+              ) : (
+                <span>📋 Copy</span>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
