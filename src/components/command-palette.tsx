@@ -23,16 +23,10 @@ export function CommandPalette() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Cmd+K or Ctrl+K or '/' when not typing in an input
+      // Cmd+K or Ctrl+K
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((prev) => !prev);
-      } else if (
-        e.key === "/" &&
-        !["INPUT", "TEXTAREA"].includes((e.target as HTMLElement).tagName)
-      ) {
-        e.preventDefault();
-        setOpen(true);
       } else if (e.key === "Escape" && open) {
         e.preventDefault();
         setOpen(false);
@@ -63,7 +57,6 @@ export function CommandPalette() {
           <path d="M3 9h18M8 3v4M16 3v4" strokeLinecap="round" />
         </svg>
       ),
-      shortcut: "G T",
       action: () => {
         router.push("/today");
         setOpen(false);
@@ -81,7 +74,6 @@ export function CommandPalette() {
           <rect x="14" y="14" width="7" height="7" rx="1" />
         </svg>
       ),
-      shortcut: "G D",
       action: () => {
         router.push("/dashboard");
         setOpen(false);
@@ -97,7 +89,6 @@ export function CommandPalette() {
           <path d="M12 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" fill="currentColor" stroke="none" />
         </svg>
       ),
-      shortcut: "G A",
       action: () => {
         router.push("/ask");
         setOpen(false);
@@ -114,7 +105,6 @@ export function CommandPalette() {
           <rect x="14" y="17" width="7" height="3" rx="0.5" />
         </svg>
       ),
-      shortcut: "G W",
       action: () => {
         router.push("/work");
         setOpen(false);
@@ -129,7 +119,6 @@ export function CommandPalette() {
           <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" strokeLinejoin="round" />
         </svg>
       ),
-      shortcut: "G R",
       action: () => {
         router.push("/repos");
         setOpen(false);
@@ -146,7 +135,6 @@ export function CommandPalette() {
           <circle cx="12" cy="18" r="2.5" />
         </svg>
       ),
-      shortcut: "G G",
       action: () => {
         router.push("/graph");
         setOpen(false);
@@ -162,7 +150,6 @@ export function CommandPalette() {
           <rect x="4" y="4" width="16" height="16" rx="2" />
         </svg>
       ),
-      shortcut: "G S",
       action: () => {
         router.push("/standup");
         setOpen(false);
@@ -177,7 +164,6 @@ export function CommandPalette() {
           <path d="M18 20V10M12 20V4M6 20v-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       ),
-      shortcut: "G V",
       action: () => {
         router.push("/stats");
         setOpen(false);
@@ -192,7 +178,6 @@ export function CommandPalette() {
           <path d="M12 15l-3 4.5 1.5-6L6 9.5l6-.5 2.5-5.5L17 9l6 .5-4.5 4 1.5 6z" strokeLinejoin="round" />
         </svg>
       ),
-      shortcut: "G P",
       action: () => {
         router.push("/appraisal");
         setOpen(false);
@@ -225,7 +210,6 @@ export function CommandPalette() {
           <path d="M8 15h8M9 2v2M15 2v2" strokeLinecap="round" />
         </svg>
       ),
-      shortcut: "G M",
       action: () => {
         router.push("/mcp");
         setOpen(false);
