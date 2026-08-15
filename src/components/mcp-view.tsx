@@ -162,7 +162,7 @@ export function McpView() {
         devlogger: {
           command: "npx",
           args: ["-y", "tsx", "src/mcp/index.ts"],
-          cwd: "/Users/raghavsingla/Desktop/code/dev-logger",
+          cwd: "/path/to/dev-logger",
         },
       },
     },
@@ -188,7 +188,7 @@ export function McpView() {
       mcpServers: {
         devlogger: {
           command: "npx",
-          args: ["-y", "tsx", "/Users/raghavsingla/Desktop/code/dev-logger/src/mcp/index.ts"],
+          args: ["-y", "tsx", "/path/to/dev-logger/src/mcp/index.ts"],
         },
       },
     },

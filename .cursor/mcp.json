@@ -3,7 +3,7 @@
     "devlogger": {
       "command": "npx",
       "args": ["-y", "tsx", "src/mcp/index.ts"],
-      "cwd": "/Users/raghavsingla/Desktop/code/dev-logger"
+      "cwd": "${workspaceFolder}"
     }
   }
 }

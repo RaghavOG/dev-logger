@@ -39,7 +39,10 @@ Add the following to `.cursor/mcp.json` in your project or `~/.cursor/mcp.json`:
     "devlogger": {
       "command": "npx",
       "args": ["-y", "tsx", "src/mcp/index.ts"],
-      "cwd": "/Users/raghavsingla/Desktop/code/dev-logger"
+      "cwd": "/path/to/dev-logger",
+      "env": {
+        "DEVLOGGER_API_KEY": "dl_live_your_api_key_here"
+      }
     }
   }
 }
@@ -53,7 +56,10 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
   "mcpServers": {
     "devlogger": {
       "command": "npx",
-      "args": ["-y", "tsx", "/Users/raghavsingla/Desktop/code/dev-logger/src/mcp/index.ts"]
+      "args": ["-y", "tsx", "/path/to/dev-logger/src/mcp/index.ts"],
+      "env": {
+        "DEVLOGGER_API_KEY": "dl_live_your_api_key_here"
+      }
     }
   }
 }
