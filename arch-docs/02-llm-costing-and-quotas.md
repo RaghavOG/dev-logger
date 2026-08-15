@@ -6,7 +6,7 @@ This document describes how DevLogger tracks token consumption, calculates exact
 
 ## 1. Token Tracking & Rate Matrix
 
-Token rates are defined per 1 Million tokens in [`src/lib/llm-pricing.ts`](file:///Users/raghavsingla/Desktop/code/dev-logger/src/lib/llm-pricing.ts).
+Token rates are defined per 1 Million tokens in [`src/lib/llm-pricing.ts`](../src/lib/llm-pricing.ts).
 
 ### Model Rates (USD & INR with $1 = ₹87.50):
 

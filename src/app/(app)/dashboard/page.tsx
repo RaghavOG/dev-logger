@@ -1,5 +1,10 @@
 import { DashboardView } from "@/components/dashboard-view";
 
+export const metadata = {
+  title: "Velocity Dashboard",
+  description: "Your engineering activity, repos, and recent logs at a glance.",
+};
+
 export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-5xl">

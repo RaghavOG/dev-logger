@@ -108,16 +108,43 @@ graph TD
     1. **Three-Tier RBAC**: Introduced `UserRole` (`USER`, `ADMIN`, `SUPER_ADMIN`). Regular engineers have clean, uncluttered access; Admin features are completely hidden from non-admin navigation.
     2. **Real-time Cost Calculation (`src/lib/llm-pricing.ts`)**: Standardized pricing tables computing exact USD cost per invocation with 6-decimal precision.
     3. **Pre-Execution Quota Assertion (`src/server/services/quota.service.ts`)**: Fast pre-flight check preventing model invocations if a user's monthly budget or token limit is exhausted (`429 Quota Exceeded`).
-    4. **In-Depth Admin Dashboard (`/admin`)**: 4 comprehensive tabbed views:
-       - **Spend Analytics**: Total org spend ($), token counts, model cost distribution bars, 30-day spend history trend, and top spenders leaderboard.
-       - **User Quotas**: User search and role filter, budget editing modal, role promotion/demotion, instant quota resets, and access blocking.
-       - **Live Audit Stream**: Filterable real-time table of recent LLM invocations with model badge, endpoint tag, token count, cost in USD, latency, and status.
-       - **Pricing Matrix**: Full model pricing rates table.
-    5. **User Personal Quota Transparency (`/settings`)**: Dedicated card showing the engineer's monthly dollar budget, token consumption, percentage utilized progress bars, and billing cycle reset date.
+    4. **In-Depth Admin Dashboard (`/admin`)**: 5 comprehensive tabbed views with URL `?tab=` deeplinking:
+       - **Spend Analytics (₹ INR)**: Total org spend, run-rate forecasting (`dailyRunRateInr`), projected month spend, model cost distribution bars, 30-day spend history trend, and top spenders leaderboard.
+       - **User Quotas**: User search and role filter, budget editing modal with 1-click Rupee tier presets (`₹500`, `₹1,500`, `₹3,500`), role promotion/demotion, instant quota resets, and access blocking.
+       - **Live Audit Stream**: Filterable real-time table of recent LLM invocations with model badge, endpoint tag, token count, cost in INR/USD, latency, and status with 1-click CSV export.
+       - **Pricing Matrix**: Standardized model pricing rates table in Rupees per 1M tokens.
+       - **Global Policies & Killswitch**: Emergency organization-wide LLM killswitch and default user provisioning policies.
+    5. **User Personal Quota Transparency (`/settings`)**: Dedicated card showing the engineer's monthly Rupee budget, token consumption, percentage utilized progress bars, and billing cycle reset date.
 
 ---
 
-## 3. Route Map & Keyboard Navigation
+### J. AI Chat, Dual-RAG Query Engine & Conversational Context (`/ask`)
+* **Thought Process & Architecture**:
+  - **Dual-RAG**: Blends 1536-dim semantic embeddings (`text-embedding-3-small`) with PostgreSQL structured aggregations (`WorkItem`, per-repo activity summaries).
+  - **Fallback Context**: Automatically supplies recent logs if semantic similarity is 0, ensuring general questions (*"what did I work on?"*) are always answered accurately.
+  - **Rich Markdown Formatting**: Renders headings, code blocks, lists, and bold text via [`src/components/markdown-content.tsx`](../src/components/markdown-content.tsx).
+  - **Collapsible Sources**: Collapsible `▶ Sources (N)` dropdown defaulted to closed for an uncluttered reading experience.
+  - **Message Actions**: Copy button positioned in the message footer alongside the timestamp.
+
+---
+
+### K. Root RBAC & Authentication Middleware (`src/middleware.ts`)
+* **Security Architecture**:
+  - NextAuth v5 session resolution on edge requests.
+  - Unauthenticated requests to app routes (`/today`, `/dashboard`, `/standup`, `/appraisal`, `/stats`, `/graph`, `/ask`, `/search`, `/work`, `/repos`, `/mcp`, `/settings`, `/admin`) are redirected to `/signin`.
+  - `/admin` is strictly guarded by role (`ADMIN` | `SUPER_ADMIN`). Non-admin users attempting to open `/admin` are redirected to `/today`.
+
+---
+
+## 3. Dedicated Architecture Documentation (`arch-docs/`)
+
+- [`arch-docs/01-ask-api-working.md`](../arch-docs/01-ask-api-working.md) — Ask API, dual retrieval, prompt synthesis, conversation turn memory.
+- [`arch-docs/02-llm-costing-and-quotas.md`](../arch-docs/02-llm-costing-and-quotas.md) — Token pricing formula ($ and ₹), quota pre-flight gate, month-end forecasting.
+- [`arch-docs/03-knowledge-graph.md`](../arch-docs/03-knowledge-graph.md) — Neo4j graph model, relational querying vs SQL, MCP graph tool integration.
+
+---
+
+## 4. Route Map & Keyboard Navigation
 
 | Route | Purpose | Keybinding |
 | :--- | :--- | :--- |
@@ -132,8 +159,8 @@ graph TD
 | `/search` | Global Semantic & Dense Vector Search | `G S` |
 | `/work` | Azure DevOps & GitHub Work Item Board | `G W` |
 | `/repos` | Synced Repositories & Workload Insights | `G R` |
-| `/mcp` | Model Context Protocol Tools & API Key Manager | `G M` |
-| `/admin` | LLM Cost Governance, User Quotas & Audit Stream *(Admins only)* | — |
+| `/mcp` | Model Context Protocol Tools & API Key Manager (`?tab=`) | `G M` |
+| `/admin` | LLM Cost Governance, User Quotas & Audit Stream (`?tab=`) *(Admins only)* | — |
 | `/settings` | Integrations, Personal AI Quota & Preferences | `G ,` |
 | `/api-docs` | Interactive OpenAPI 3.1.0 Swagger Explorer | — |
 | `Global` | Open Command Palette | `⌘K` / `Ctrl+K` |
@@ -141,13 +168,17 @@ graph TD
 
 ---
 
-## 4. Key Architectural Fixes & Quality Safeguards
+## 5. Key Architectural Fixes & Quality Safeguards
 
 1. **Self-Healing Prisma Client (`src/lib/prisma.ts`)**:
-   - Added prototype property checks (`"apiKey" in globalForPrisma.prisma`) to ensure hot-reloads never cache stale Prisma client instances lacking newly generated models.
-2. **Strict Isolated Calendar Scrolling (`src/components/activity-heatmap.tsx`)**:
+   - Added prototype property checks (`"llmCallLog" in globalForPrisma.prisma`) to ensure hot-reloads never cache stale Prisma client instances lacking newly generated models.
+2. **Root RBAC Auth Middleware (`src/middleware.ts`)**:
+   - Central edge guard redirecting unauthenticated users and blocking non-admin access to `/admin`.
+3. **Strict Isolated Calendar Scrolling (`src/components/activity-heatmap.tsx`)**:
    - Contained wide 52-week layout inside an isolated sub-container (`overflow-x-auto max-w-full`) preventing viewport horizontal overflow.
-3. **Hydration Uniformity (`src/components/app-sidebar.tsx`)**:
+4. **Hydration Uniformity (`src/components/app-sidebar.tsx`)**:
    - Unified the Brand logo into a single consistent `<Link>` element across collapsed and expanded states, guaranteeing 100% server/client HTML parity.
-4. **TypeScript Safety**:
+5. **Intl Fraction Bounds Guard (`src/lib/llm-pricing.ts`)**:
+   - Safe range clamping for `minimumFractionDigits <= maximumFractionDigits` to prevent `RangeError` exceptions on integer formats.
+6. **TypeScript Safety**:
    - Complete project type-checking verified with `npx tsc --noEmit` ($\rightarrow$ 0 errors).

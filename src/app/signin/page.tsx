@@ -2,6 +2,11 @@ import { redirect } from "next/navigation";
 import { auth, availableProviders, isMicrosoftConfigured, isGithubConfigured, signIn } from "@/auth";
 import { env } from "@/lib/env";
 
+export const metadata = {
+  title: "Sign In — DevLogger",
+  description: "Sign in to DevLogger with Corporate SSO, GitHub, or Developer Access.",
+};
+
 export default async function SignInPage() {
   const session = await auth();
   if (session?.user) redirect("/");

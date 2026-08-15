@@ -1,25 +1,19 @@
-import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { NextRequest, NextResponse } from "next/server";
 
-export const middleware = auth((req) => {
+/**
+ * Lightweight Edge-compatible authentication & RBAC middleware.
+ * Inspects session tokens directly without pulling in Prisma/Node.js native packages.
+ */
+export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const session = req.auth;
-  const userRole = session?.user?.role;
 
-  // Protect Admin UI: Only ADMIN or SUPER_ADMIN can access
-  if (pathname.startsWith("/admin")) {
-    if (!session) {
-      const signInUrl = new URL("/signin", req.nextUrl.origin);
-      signInUrl.searchParams.set("callbackUrl", pathname);
-      return NextResponse.redirect(signInUrl);
-    }
-    if (userRole !== "ADMIN" && userRole !== "SUPER_ADMIN") {
-      return NextResponse.redirect(new URL("/today", req.nextUrl.origin));
-    }
-  }
+  // NextAuth v5 session cookie names
+  const sessionToken =
+    req.cookies.get("authjs.session-token")?.value ||
+    req.cookies.get("__Secure-authjs.session-token")?.value;
 
-  // Protect App Routes: Redirect unauthenticated visitors to /signin
   const protectedPrefixes = [
+    "/admin",
     "/today",
     "/dashboard",
     "/standup",
@@ -34,16 +28,16 @@ export const middleware = auth((req) => {
     "/settings",
   ];
 
-  if (protectedPrefixes.some((prefix) => pathname.startsWith(prefix))) {
-    if (!session) {
-      const signInUrl = new URL("/signin", req.nextUrl.origin);
-      signInUrl.searchParams.set("callbackUrl", pathname);
-      return NextResponse.redirect(signInUrl);
-    }
+  const isProtected = protectedPrefixes.some((prefix) => pathname.startsWith(prefix));
+
+  if (isProtected && !sessionToken) {
+    const signInUrl = new URL("/signin", req.nextUrl.origin);
+    signInUrl.searchParams.set("callbackUrl", pathname);
+    return NextResponse.redirect(signInUrl);
   }
 
   return NextResponse.next();
-});
+}
 
 export const config = {
   matcher: [

@@ -1,5 +1,10 @@
 import { SearchPanel } from "@/components/search-panel";
 
+export const metadata = {
+  title: "Semantic Search",
+  description: "Dense vector and keyword search across your logs, notes, and imported work items.",
+};
+
 export default function SearchPage() {
   return (
     <div className="mx-auto max-w-3xl">

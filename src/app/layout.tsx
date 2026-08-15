@@ -15,7 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevLogger — Enterprise Engineering Intelligence Platform",
+  title: {
+    default: "DevLogger — Enterprise Engineering Intelligence Platform",
+    template: "%s - DevLogger",
+  },
   description:
     "Log daily work in seconds, grow an interactive knowledge graph, manage LLM token budgets, and query past engineering context with citation-backed AI.",
   icons: {

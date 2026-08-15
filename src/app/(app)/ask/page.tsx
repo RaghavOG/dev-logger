@@ -1,5 +1,10 @@
 import { AskView } from "@/components/ask-view";
 
+export const metadata = {
+  title: "AI Dual RAG Chat",
+  description: "Chat with your logs, notes, and imported stories with citations.",
+};
+
 export default function AskPage() {
   return (
     <div className="mx-auto max-w-6xl">

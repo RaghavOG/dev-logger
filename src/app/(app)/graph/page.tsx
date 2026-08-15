@@ -1,5 +1,10 @@
 import { GraphView } from "@/components/graph-view";
 
+export const metadata = {
+  title: "Neo4j Knowledge Graph",
+  description: "Interactive graph visualizer connecting repos, work items, logs, and tags.",
+};
+
 export default function GraphPage() {
   return (
     <div className="mx-auto max-w-6xl">

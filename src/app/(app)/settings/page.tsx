@@ -1,5 +1,10 @@
 import { SettingsView } from "@/components/settings-view";
 
+export const metadata = {
+  title: "Settings & AI Quotas",
+  description: "Integration status, personal AI token quotas, and API configuration.",
+};
+
 export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">

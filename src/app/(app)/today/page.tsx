@@ -2,6 +2,11 @@ import { Suspense } from "react";
 import { auth } from "@/auth";
 import { DailyLog } from "@/components/daily-log";
 
+export const metadata = {
+  title: "Today's Work Journal",
+  description: "Log daily engineering work, link tickets, and sync knowledge graph.",
+};
+
 export default async function TodayPage() {
   const session = await auth();
   return (
