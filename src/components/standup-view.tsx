@@ -87,9 +87,10 @@ export function StandupView() {
             type="button"
             onClick={load}
             disabled={loading}
-            className="btn-ghost py-1.5 px-3 text-xs"
+            className="btn-ghost h-8 px-3 text-xs flex items-center gap-1.5"
+            title="Refresh daily standup"
           >
-            {loading ? "Refreshing…" : "↻ Refresh"}
+            <span>{loading ? "Generating..." : "↻ Refresh"}</span>
           </button>
         </div>
       </div>

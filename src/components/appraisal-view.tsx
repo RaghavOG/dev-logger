@@ -61,47 +61,61 @@ export function AppraisalView() {
         </div>
 
         {/* Period Picker & Export Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="select text-xs py-1.5 px-3 rounded-lg border-border-soft bg-surface"
-          >
-            <option value={currentYear}>{currentYear}</option>
-            <option value={currentYear - 1}>{currentYear - 1}</option>
-            <option value={currentYear - 2}>{currentYear - 2}</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <select
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="h-8 rounded-lg border border-border-soft bg-surface px-2.5 text-xs text-foreground outline-none transition-colors focus:border-accent"
+            >
+              <option value={currentYear}>{currentYear}</option>
+              <option value={currentYear - 1}>{currentYear - 1}</option>
+              <option value={currentYear - 2}>{currentYear - 2}</option>
+            </select>
 
-          <div className="flex rounded-lg border border-border-soft bg-surface-2 p-0.5 text-xs">
-            {(["Q1", "Q2", "Q3", "Q4", "FULL"] as const).map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => setQuarter(q)}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  quarter === q
-                    ? "bg-surface text-accent shadow-sm font-semibold"
-                    : "text-muted hover:text-foreground"
-                }`}
-              >
-                {q}
-              </button>
-            ))}
+            <div className="flex h-8 items-center rounded-lg border border-border-soft bg-surface-2 p-0.5 text-xs">
+              {(["Q1", "Q2", "Q3", "Q4", "FULL"] as const).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setQuarter(q)}
+                  className={`h-full rounded-md px-2.5 text-xs font-medium transition-colors ${
+                    quarter === q
+                      ? "bg-surface text-accent shadow-sm font-semibold"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 ml-auto sm:ml-0">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                fetchPacket();
+                showToast("Appraisal data refreshed", "success");
+              }}
+              disabled={loading}
+              className="btn-ghost h-8 px-3 text-xs flex items-center gap-1.5"
+              title="Refresh appraisal data"
+            >
+              <span>{loading ? "Refreshing..." : "↻ Refresh"}</span>
+            </button>
             <button
               type="button"
               onClick={copyMarkdown}
               disabled={!packet || loading}
-              className="btn-secondary py-1.5 px-3 text-xs"
+              className="btn-ghost h-8 px-3 text-xs flex items-center gap-1.5"
             >
               {copied ? "Copied! ✓" : "Copy Markdown"}
             </button>
             <a
               href={`/api/appraisal?year=${year}&quarter=${quarter}&format=markdown`}
               download
-              className="btn-ghost py-1.5 px-3 text-xs"
+              className="btn-ghost h-8 px-3 text-xs flex items-center gap-1.5"
             >
               Download .md
             </a>
@@ -109,7 +123,7 @@ export function AppraisalView() {
               type="button"
               onClick={handlePrint}
               disabled={!packet || loading}
-              className="btn-primary py-1.5 px-3 text-xs flex items-center gap-1.5"
+              className="btn-primary h-8 px-3.5 text-xs flex items-center gap-1.5 shadow-sm"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5">
                 <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6v-8z" />

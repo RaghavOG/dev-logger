@@ -3,25 +3,30 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { WeeklyRecapCard } from "@/components/weekly-recap-card";
 import { useEngagement } from "@/components/engagement-provider";
 import type { DashboardStatsDto } from "@/types/api";
 
 export function StatsView() {
+  const { showToast } = useToast();
   const [stats, setStats] = useState<DashboardStatsDto | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { engagement } = useEngagement();
 
   const refresh = useCallback(async () => {
     try {
+      setIsRefreshing(true);
       setStats(await api<DashboardStatsDto>("/api/stats"));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load stats");
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
@@ -50,11 +55,25 @@ export function StatsView() {
   return (
     <div className="w-full max-w-full space-y-8 animate-fade-up overflow-hidden">
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Engineering Velocity & Stats</h1>
-        <p className="text-sm text-muted">
-          Your 365-day contribution calendar, logging streaks, and repository workload analytics.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-soft pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Engineering Velocity & Stats</h1>
+          <p className="text-sm text-muted">
+            Your 365-day contribution calendar, logging streaks, and repository workload analytics.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            refresh();
+            showToast("Stats & velocity data refreshed", "success");
+          }}
+          disabled={isRefreshing}
+          className="btn-primary h-8 px-3.5 text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shrink-0 shadow-sm"
+        >
+          <span>{isRefreshing ? "Refreshing..." : "↻ Refresh Stats"}</span>
+        </button>
       </div>
 
       {/* Main Full-Width Contribution Heatmap */}

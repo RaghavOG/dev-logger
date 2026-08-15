@@ -349,10 +349,10 @@ export function AdminView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <a
             href="/api/admin/logs/export"
-            className="btn-ghost py-1.5 px-3 text-xs flex items-center gap-1 border border-border-soft font-mono"
+            className="btn-ghost h-8 px-3 text-xs flex items-center gap-1.5 font-mono"
             title="Download CSV Audit Log in INR"
           >
             <span>📥 Export CSV (₹)</span>
@@ -361,7 +361,7 @@ export function AdminView() {
             type="button"
             onClick={loadData}
             disabled={isLoading}
-            className="btn-primary py-1.5 px-3.5 text-xs font-semibold flex items-center gap-1.5"
+            className="btn-primary h-8 px-3.5 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
           >
             <span>{isLoading ? "Refreshing..." : "↻ Refresh"}</span>
           </button>

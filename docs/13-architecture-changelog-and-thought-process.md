@@ -141,6 +141,7 @@ graph TD
 - [`arch-docs/01-ask-api-working.md`](../arch-docs/01-ask-api-working.md) — Ask API, dual retrieval, prompt synthesis, conversation turn memory.
 - [`arch-docs/02-llm-costing-and-quotas.md`](../arch-docs/02-llm-costing-and-quotas.md) — Token pricing formula ($ and ₹), quota pre-flight gate, month-end forecasting.
 - [`arch-docs/03-knowledge-graph.md`](../arch-docs/03-knowledge-graph.md) — Neo4j graph model, relational querying vs SQL, MCP graph tool integration.
+- [`arch-docs/04-vector-embeddings-and-search.md`](../arch-docs/04-vector-embeddings-and-search.md) — 1536-dim vector embeddings, ingestion pipeline, cosine similarity math.
 
 ---
 
