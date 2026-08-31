@@ -5,6 +5,8 @@ import {
   ADO_WORK_ITEM_FIELDS,
   adoFetch,
   adoWorkItemUrl,
+  extractDisplayName,
+  fetchAdoComments,
   mapAdoStatus,
   mapAdoType,
   parseAdoTags,
@@ -32,7 +34,8 @@ function adoItemToInput(
   auth: AdoAuth,
   userId: string,
   item: AdoWorkItem,
-  projectRepoIds: Map<string, string>
+  projectRepoIds: Map<string, string>,
+  commentsJson?: any
 ) {
   const project = item.fields["System.TeamProject"];
   const adoState = item.fields["System.State"];
@@ -57,6 +60,19 @@ function adoItemToInput(
     areaPath: item.fields["System.AreaPath"] ?? null,
     priority: item.fields["Microsoft.VSTS.Common.Priority"] ?? null,
     adoTags: parseAdoTags(item.fields["System.Tags"]),
+    reproSteps: item.fields["Microsoft.VSTS.TCM.ReproSteps"]
+      ? htmlToText(item.fields["Microsoft.VSTS.TCM.ReproSteps"])
+      : null,
+    acceptanceCriteria: item.fields["Microsoft.VSTS.Common.AcceptanceCriteria"]
+      ? htmlToText(item.fields["Microsoft.VSTS.Common.AcceptanceCriteria"])
+      : null,
+    severity: item.fields["Microsoft.VSTS.Common.Severity"] ?? null,
+    assignedTo: extractDisplayName(item.fields["System.AssignedTo"]),
+    createdBy: extractDisplayName(item.fields["System.CreatedBy"]),
+    devOwner: item.fields["Custom.DevOwner"] ?? null,
+    qaOwner: item.fields["Custom.QAOwner"] ?? null,
+    boardColumn: item.fields["System.BoardColumn"] ?? null,
+    commentsJson,
   };
 }
 
@@ -169,7 +185,7 @@ export async function syncAzureDevops(
   };
 }
 
-/** Fetch a single work item from ADO and upsert locally. */
+/** Fetch a single work item from ADO and upsert locally with discussion comments. */
 export async function fetchAndUpsertAdoWorkItem(
   auth: AdoAuth,
   userId: string,
@@ -181,6 +197,14 @@ export async function fetchAndUpsertAdoWorkItem(
   );
 
   const project = item.fields["System.TeamProject"];
+  const comments = await fetchAdoComments(auth, project, workItemId);
+  const formattedComments = comments.map((c) => ({
+    id: c.id,
+    author: c.createdBy?.displayName || "Unknown",
+    text: htmlToText(c.text),
+    date: c.createdDate,
+  }));
+
   const projectRepoIds = new Map<string, string>();
   const existingRepo = await prisma.repo.findFirst({
     where: { userId, source: "AZURE_DEVOPS", name: project },
@@ -189,6 +213,6 @@ export async function fetchAndUpsertAdoWorkItem(
   if (existingRepo) projectRepoIds.set(project, existingRepo.id);
 
   return upsertSyncedWorkItem(
-    adoItemToInput(auth, userId, item, projectRepoIds)
+    adoItemToInput(auth, userId, item, projectRepoIds, formattedComments)
   );
 }

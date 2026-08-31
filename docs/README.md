@@ -30,6 +30,7 @@ including the reference patterns taken from the `ai-cortex` project.
 | [11-multi-llm.md](./11-multi-llm.md) | Multi-model registry, LiteLLM, provider aliases, model picker |
 | [12-conversations.md](./12-conversations.md) | Persistent chat threads, message storage, follow-ups |
 | [13-architecture-changelog-and-thought-process.md](./13-architecture-changelog-and-thought-process.md) | **Complete system architecture, features built, and engineering thought process** |
+| [14-vercel-deployment-and-standalone-guide.md](./14-vercel-deployment-and-standalone-guide.md) | **Standalone (Non-ADO) Setup & Vercel Deployment Guide** |
 | [API_REFERENCE_SUMMARY.md](./API_REFERENCE_SUMMARY.md) | **API Reference (Short Summary)** — Quick cheat-sheet of all 21 REST endpoints |
 | [API_SPECIFICATION_DETAILED.md](./API_SPECIFICATION_DETAILED.md) | **Detailed API Specification** — Complete schemas, side-effects, auth, and external APIs |
 

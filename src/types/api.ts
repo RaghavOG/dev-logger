@@ -33,8 +33,31 @@ export interface WorkItemDto {
   areaPath?: string | null;
   priority?: number | null;
   adoTags?: string[];
+  reproSteps?: string | null;
+  acceptanceCriteria?: string | null;
+  severity?: string | null;
+  assignedTo?: string | null;
+  createdBy?: string | null;
+  devOwner?: string | null;
+  qaOwner?: string | null;
+  parentId?: string | null;
+  boardColumn?: string | null;
+  commentsJson?: Array<{ id: number | string; text: string; author: string; date: string }> | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdoPullRequestDto {
+  id: number;
+  title: string;
+  description: string | null;
+  status: string;
+  author: string;
+  sourceBranch: string;
+  targetBranch: string;
+  repoName: string;
+  url: string;
+  createdAt: string;
 }
 
 export interface LogDto {

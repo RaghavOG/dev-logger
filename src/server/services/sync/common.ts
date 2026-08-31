@@ -33,6 +33,16 @@ export interface SyncedWorkItemInput {
   areaPath?: string | null;
   priority?: number | null;
   adoTags?: string[];
+  reproSteps?: string | null;
+  acceptanceCriteria?: string | null;
+  severity?: string | null;
+  assignedTo?: string | null;
+  createdBy?: string | null;
+  devOwner?: string | null;
+  qaOwner?: string | null;
+  parentId?: string | null;
+  boardColumn?: string | null;
+  commentsJson?: any;
 }
 
 /** Idempotent upsert of an imported repo, mirrored into the knowledge graph. */
@@ -75,8 +85,8 @@ export async function upsertSyncedRepo(input: SyncedRepoInput) {
 
 /**
  * Idempotent upsert of an imported work item (user story / bug / task).
- * The title + description context is embedded for semantic search, but only
- * re-embedded when the content actually changed.
+ * The comprehensive context (Title + Description + Acceptance Criteria + Repro Steps + Comments)
+ * is embedded for 1536-dim semantic search into PostgreSQL pgvector & Neo4j.
  */
 export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
   const existing = await prisma.workItem.findUnique({
@@ -92,10 +102,24 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
   const contentChanged =
     !existing ||
     existing.title !== input.title ||
-    (existing.description ?? "") !== (input.description ?? "");
+    (existing.description ?? "") !== (input.description ?? "") ||
+    (existing.acceptanceCriteria ?? "") !== (input.acceptanceCriteria ?? "") ||
+    (existing.reproSteps ?? "") !== (input.reproSteps ?? "");
+
+  const richTextToEmbed = [
+    input.title,
+    input.description ? `Description:\n${input.description}` : "",
+    input.acceptanceCriteria ? `Acceptance Criteria:\n${input.acceptanceCriteria}` : "",
+    input.reproSteps ? `Repro Steps:\n${input.reproSteps}` : "",
+    input.severity ? `Severity: ${input.severity}` : "",
+    input.assignedTo ? `Assigned To: ${input.assignedTo}` : "",
+    input.commentsJson && Array.isArray(input.commentsJson) && input.commentsJson.length > 0
+      ? `Comments:\n${input.commentsJson.map((c: any) => `[${c.author}]: ${c.text}`).join("\n")}`
+      : "",
+  ].filter(Boolean).join("\n\n");
 
   const embedding = contentChanged
-    ? await embedText(`${input.title}\n\n${input.description ?? ""}`)
+    ? await embedText(richTextToEmbed)
     : undefined;
 
   const data = {
@@ -112,6 +136,16 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
     areaPath: input.areaPath ?? existing?.areaPath ?? null,
     priority: input.priority ?? existing?.priority ?? null,
     adoTags: input.adoTags ?? existing?.adoTags ?? [],
+    reproSteps: input.reproSteps ?? existing?.reproSteps ?? null,
+    acceptanceCriteria: input.acceptanceCriteria ?? existing?.acceptanceCriteria ?? null,
+    severity: input.severity ?? existing?.severity ?? null,
+    assignedTo: input.assignedTo ?? existing?.assignedTo ?? null,
+    createdBy: input.createdBy ?? existing?.createdBy ?? null,
+    devOwner: input.devOwner ?? existing?.devOwner ?? null,
+    qaOwner: input.qaOwner ?? existing?.qaOwner ?? null,
+    parentId: input.parentId ?? existing?.parentId ?? null,
+    boardColumn: input.boardColumn ?? existing?.boardColumn ?? null,
+    commentsJson: input.commentsJson ?? existing?.commentsJson ?? undefined,
     ...(embedding !== undefined ? { embedding } : {}),
   };
 

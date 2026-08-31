@@ -204,19 +204,34 @@ export function MyWorkView() {
 
 function WorkItemCard({ item }: { item: WorkItemDto }) {
   const iteration = item.iterationPath?.split("\\").pop();
+  const [expanded, setExpanded] = useState(false);
+
+  const hasExtraDetails = Boolean(
+    item.description || item.acceptanceCriteria || item.reproSteps || (item.commentsJson && item.commentsJson.length > 0)
+  );
 
   return (
-    <article className="card card-hover p-3">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <TypeBadge type={item.type} />
-        {item.externalRef && (
-          <span className="font-mono text-xs text-muted">#{item.externalRef}</span>
+    <article className="card card-hover p-3.5 space-y-2 border-border-soft">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TypeBadge type={item.type} />
+          {item.externalRef && (
+            <span className="font-mono text-xs text-muted font-semibold">#{item.externalRef}</span>
+          )}
+          {item.adoState && <AdoStateBadge state={item.adoState} />}
+        </div>
+
+        {item.severity && (
+          <span className="badge bg-red-500/15 text-red-400 font-mono text-[10px]">
+            {item.severity}
+          </span>
         )}
-        {item.adoState && <AdoStateBadge state={item.adoState} />}
       </div>
-      <p className="line-clamp-2 text-sm font-medium">{item.title}</p>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted">
-        {item.projectName && <span>{item.projectName}</span>}
+
+      <p className="text-sm font-medium text-foreground leading-snug">{item.title}</p>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        {item.projectName && <span className="font-medium text-foreground/80">{item.projectName}</span>}
         {iteration && (
           <>
             <span>·</span>
@@ -228,12 +243,19 @@ function WorkItemCard({ item }: { item: WorkItemDto }) {
         {item.priority != null && (
           <>
             <span>·</span>
-            <span>P{item.priority}</span>
+            <span className="font-mono">P{item.priority}</span>
+          </>
+        )}
+        {item.assignedTo && (
+          <>
+            <span>·</span>
+            <span className="text-[11px] truncate max-w-[120px]">👤 {item.assignedTo}</span>
           </>
         )}
       </div>
+
       {item.adoTags && item.adoTags.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 pt-0.5">
           {item.adoTags.slice(0, 3).map((tag) => (
             <span key={tag} className="badge bg-surface-2 text-[10px] text-muted">
               {tag}
@@ -241,21 +263,76 @@ function WorkItemCard({ item }: { item: WorkItemDto }) {
           ))}
         </div>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+
+      {/* Collapsible Details (Acceptance Criteria / Repro Steps / Comments) */}
+      {hasExtraDetails && (
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setExpanded(!expanded)}
+            className="text-[11px] text-accent hover:underline flex items-center gap-1 font-medium"
+          >
+            <span>{expanded ? "▾ Hide Context" : "▸ View Story / Bug Details"}</span>
+            {item.commentsJson && item.commentsJson.length > 0 && (
+              <span className="text-[10px] text-muted">({item.commentsJson.length} comments)</span>
+            )}
+          </button>
+
+          {expanded && (
+            <div className="mt-2 space-y-2 rounded-lg bg-surface-2/60 p-2.5 text-xs text-muted border border-border-soft animate-fade-up">
+              {item.description && (
+                <div>
+                  <span className="font-semibold text-foreground text-[11px] block mb-0.5">Description</span>
+                  <p className="line-clamp-4 whitespace-pre-wrap text-[11px] leading-relaxed">{item.description}</p>
+                </div>
+              )}
+
+              {item.acceptanceCriteria && (
+                <div>
+                  <span className="font-semibold text-emerald-400 text-[11px] block mb-0.5">Acceptance Criteria</span>
+                  <p className="line-clamp-4 whitespace-pre-wrap text-[11px] leading-relaxed">{item.acceptanceCriteria}</p>
+                </div>
+              )}
+
+              {item.reproSteps && (
+                <div>
+                  <span className="font-semibold text-amber-400 text-[11px] block mb-0.5">Repro Steps</span>
+                  <p className="line-clamp-4 whitespace-pre-wrap text-[11px] leading-relaxed">{item.reproSteps}</p>
+                </div>
+              )}
+
+              {item.commentsJson && Array.isArray(item.commentsJson) && item.commentsJson.length > 0 && (
+                <div>
+                  <span className="font-semibold text-foreground text-[11px] block mb-0.5">Discussion Timeline</span>
+                  <div className="space-y-1 text-[10px]">
+                    {item.commentsJson.slice(-3).map((c: any, i: number) => (
+                      <div key={i} className="border-l border-accent/40 pl-2">
+                        <span className="font-semibold text-foreground">{c.author}:</span> {c.text}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 pt-1">
         <Link
-          href={`/?workItemId=${item.id}`}
-          className="btn-primary text-xs"
+          href={`/today?workItemId=${item.id}`}
+          className="btn-primary h-7 px-2.5 text-xs font-medium flex items-center gap-1"
         >
-          Log work
+          <span>✏️ Log Work</span>
         </Link>
         {item.url && (
           <a
             href={item.url}
             target="_blank"
             rel="noreferrer"
-            className="btn-ghost text-xs"
+            className="btn-ghost h-7 px-2.5 text-xs flex items-center gap-1"
           >
-            Open in ADO
+            <span>↗ Open ADO</span>
           </a>
         )}
       </div>

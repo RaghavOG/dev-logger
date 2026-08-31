@@ -19,7 +19,7 @@ import { answerQuestion } from "../server/services/query.service";
 import { createNote, listNotes } from "../server/services/note.service";
 import { syncAzureDevops } from "../server/services/sync/azure-devops";
 import { getDashboardStats } from "../server/services/stats.service";
-import { getAdoAuth } from "../lib/ado/client";
+import { getAdoAuth, fetchAdoPullRequests, type AdoPullRequest } from "../lib/ado/client";
 import { validateApiKey } from "../server/services/api-key.service";
 import { format } from "date-fns";
 
@@ -380,12 +380,12 @@ server.tool(
   }
 );
 
-// 7. Query Ticket Context
+// 7. Query Ticket Context (Rich Context: Acceptance Criteria, Repro Steps, Severity, Comments, Logs)
 server.tool(
   "devlogger_query_ticket",
-  "Fetch detailed context for an Azure DevOps or GitHub work item/story including linked logs and repository.",
+  "Fetch detailed context for an Azure DevOps or GitHub work item/story including acceptance criteria, repro steps, severity, comments, linked logs, and repository.",
   {
-    ticketRefOrTitle: z.string().describe("Story ID (e.g. '12345') or title snippet (e.g. 'JWT Refresh')"),
+    ticketRefOrTitle: z.string().describe("Story/Bug ID (e.g. '12345') or title snippet (e.g. 'JWT Refresh')"),
   },
   async ({ ticketRefOrTitle }) => {
     try {
@@ -424,7 +424,20 @@ server.tool(
                 title: item.title,
                 type: item.type,
                 status: item.status,
+                severity: item.severity,
+                priority: item.priority,
+                projectName: item.projectName,
+                iterationPath: item.iterationPath,
+                areaPath: item.areaPath,
+                assignedTo: item.assignedTo,
+                createdBy: item.createdBy,
+                devOwner: item.devOwner,
+                qaOwner: item.qaOwner,
+                boardColumn: item.boardColumn,
                 description: item.description,
+                acceptanceCriteria: item.acceptanceCriteria,
+                reproSteps: item.reproSteps,
+                comments: item.commentsJson,
                 repo: item.repo?.name ?? null,
                 linkedLogs: item.logs.map((l) => ({
                   date: l.date.toISOString().slice(0, 10),
@@ -446,7 +459,71 @@ server.tool(
   }
 );
 
-// 8. Trigger Azure DevOps Sync
+// 8. Get Work Items / Backlog (Filtered)
+server.tool(
+  "devlogger_get_work_items",
+  "Fetch Azure DevOps or GitHub backlog items, filterable by type (BUG, STORY, TASK), status, sprint iteration, severity, or project.",
+  {
+    type: z.enum(["BUG", "STORY", "TASK"]).optional().describe("Filter by work item type"),
+    status: z.enum(["OPEN", "IN_PROGRESS", "DONE"]).optional().describe("Filter by status"),
+    projectName: z.string().optional().describe("Filter by project name"),
+    iterationPath: z.string().optional().describe("Filter by sprint iteration path"),
+    severity: z.string().optional().describe("Filter by severity (e.g. '1 - Critical', '2 - High')"),
+    limit: z.number().optional().describe("Max items to return (default: 20)"),
+  },
+  async ({ type, status, projectName, iterationPath, severity, limit = 20 }) => {
+    try {
+      const userId = await getOrCreateDefaultUser();
+      const items = await prisma.workItem.findMany({
+        where: {
+          userId,
+          ...(type ? { type } : {}),
+          ...(status ? { status } : {}),
+          ...(projectName ? { projectName } : {}),
+          ...(iterationPath ? { iterationPath } : {}),
+          ...(severity ? { severity } : {}),
+        },
+        orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+        take: limit,
+        include: { repo: { select: { name: true } } },
+      });
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              items.map((it) => ({
+                id: it.id,
+                externalRef: it.externalRef,
+                title: it.title,
+                type: it.type,
+                status: it.status,
+                severity: it.severity,
+                priority: it.priority,
+                projectName: it.projectName,
+                iterationPath: it.iterationPath,
+                assignedTo: it.assignedTo,
+                devOwner: it.devOwner,
+                repo: it.repo?.name,
+                url: it.url,
+              })),
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: "text", text: `Error fetching work items: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  }
+);
+
+// 9. Trigger Azure DevOps Sync
 server.tool(
   "devlogger_sync_ado",
   "Trigger an automated 1-click sync of your assigned Azure DevOps work items and repositories.",
@@ -473,6 +550,56 @@ server.tool(
     } catch (err) {
       return {
         content: [{ type: "text", text: `Error syncing ADO: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  }
+);
+
+// 10. Get Pull Requests (ADO)
+server.tool(
+  "devlogger_get_pull_requests",
+  "Retrieve active and recent Pull Requests from Azure DevOps repositories to associate code reviews and PR context with daily work.",
+  {
+    projectName: z.string().optional().describe("Azure DevOps project name"),
+    repoId: z.string().optional().describe("Azure DevOps repository ID or name"),
+  },
+  async ({ projectName, repoId }) => {
+    try {
+      const userId = await getOrCreateDefaultUser();
+      const auth = await getAdoAuth(userId);
+      if (!auth) {
+        return {
+          content: [{ type: "text", text: "Azure DevOps credentials not configured. Set AZURE_DEVOPS_ORG / PAT in .env." }],
+          isError: true,
+        };
+      }
+      const prs = await fetchAdoPullRequests(auth, projectName || "", repoId);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              prs.map((p: AdoPullRequest) => ({
+                id: p.pullRequestId,
+                title: p.title,
+                status: p.status,
+                author: p.createdBy?.displayName,
+                sourceBranch: p.sourceRefName?.replace("refs/heads/", ""),
+                targetBranch: p.targetRefName?.replace("refs/heads/", ""),
+                repo: p.repository?.name,
+                url: p.url,
+                date: p.creationDate,
+              })),
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: "text", text: `Error fetching pull requests: ${err instanceof Error ? err.message : String(err)}` }],
         isError: true,
       };
     }

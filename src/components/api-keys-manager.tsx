@@ -31,13 +31,25 @@ export function ApiKeysManager() {
     fetchKeys();
   }, [fetchKeys]);
 
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (showModal) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [showModal]);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setCreating(true);
       const res = await api<{ id: string; name: string; key: string }>("/api/keys", {
         method: "POST",
-        body: JSON.stringify({ name: keyName || "API Key" }),
+        body: { name: keyName || "API Key" },
       });
       setNewlyCreatedKey(res.key);
       setKeyName("");

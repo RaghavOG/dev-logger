@@ -183,3 +183,39 @@ graph TD
    - Safe range clamping for `minimumFractionDigits <= maximumFractionDigits` to prevent `RangeError` exceptions on integer formats.
 6. **TypeScript Safety**:
    - Complete project type-checking verified with `npx tsc --noEmit` ($\rightarrow$ 0 errors).
+
+---
+
+## 6. Advanced Azure DevOps Context & Bug Intelligence
+
+* **Context & Inspiration**: Ported advanced entity extraction patterns and bug context models from `ai-cortex` into DevLogger's core PostgreSQL, Vector Embeddings, MCP Server, and UI layers.
+* **What Was Built**:
+  1. **Expanded Entity Schema (`prisma/schema.prisma`)**:
+     - Added first-class fields to `WorkItem`: `reproSteps` (`Microsoft.VSTS.TCM.ReproSteps`), `acceptanceCriteria` (`Microsoft.VSTS.Common.AcceptanceCriteria`), `severity` (`Microsoft.VSTS.Common.Severity`), `assignedTo`, `createdBy`, `devOwner` (`Custom.DevOwner`), `qaOwner` (`Custom.QAOwner`), `boardColumn`, `parentId`, and `commentsJson`.
+  2. **Multi-Source Context Vector Embeddings (`src/server/services/sync/common.ts`)**:
+     - Work items now embed a rich synthesis of `Title`, `Description`, `Acceptance Criteria`, `Repro Steps`, `Severity`, `Assignee`, and `Discussion Comments` into 1536-dimensional vectors for semantic search in `/ask` and `/search`.
+  3. **Discussion Thread Comments Fetching (`src/lib/ado/client.ts` & `azure-devops.ts`)**:
+     - Ingests discussion comments timeline (`GET /_apis/wit/workitems/{id}/comments?api-version=7.1`) to capture developer deliberations and RCA decisions.
+  4. **Pull Request Discovery (`src/lib/ado/client.ts` & `devlogger_get_pull_requests`)**:
+     - Added PR retrieval engine (`GET /_apis/git/repositories/{repo}/pullrequests`) and exposed as an MCP tool to link code review contexts with daily logs.
+  5. **Rich Work Items Board UI (`src/components/my-work-view.tsx`)**:
+     - Upgraded ticket cards with severity pills (`1 - Critical`, `2 - High`), assignee badges, and collapsible accordions for Acceptance Criteria, Repro Steps, and Discussion Timelines.
+  6. **Enhanced Test Suite (`scripts/test-mcp.ts`)**:
+     - Expanded test coverage to 29 integration assertions across 10 functional categories.
+* **Why Built This Way**:
+  - Raw titles and descriptions lack actionable engineering nuance. Acceptance criteria and repro steps provide the exact constraints needed for AI agents (Cursor, Claude Desktop, Antigravity) to understand the task without switching back to Azure DevOps.
+
+---
+
+## 7. Standalone Decoupled Mode & Vercel Serverless Deployment
+
+* **Context**: Documented how to run DevLogger completely standalone without Azure DevOps (ADO) and deploy it to Vercel serverless infrastructure with cloud PostgreSQL (`pgvector`) and Neo4j AuraDB.
+* **What Was Built**:
+  1. **Deployment & Decoupling Guide (`docs/14-vercel-deployment-and-standalone-guide.md`)**:
+     - Detailed setup for running without ADO via built-in Developer/Super-Admin credentials or GitHub OAuth.
+     - Step-by-step instructions for managed cloud PostgreSQL on Neon/Supabase with `pgvector`.
+     - Configuration for Neo4j AuraDB (and graceful degradation when omitted).
+     - Local IDE MCP client configuration pointing to remote Vercel deployments via standard API keys.
+* **Why Built This Way**:
+  - DevLogger's Zod environment parser and provider modules are decoupled by design. By documenting how feature flags and serverless connection pooling work together, teams can deploy to Vercel within minutes with zero code modifications.
+

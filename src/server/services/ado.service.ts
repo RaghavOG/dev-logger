@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { getAdoAuth, parseAdoWorkItemId } from "@/lib/ado/client";
+import { fetchAdoPullRequests, getAdoAuth, parseAdoWorkItemId } from "@/lib/ado/client";
 import { env } from "@/lib/env";
 import { fetchAndUpsertAdoWorkItem } from "@/server/services/sync/azure-devops";
-import type { WorkItemStatus } from "@/generated/prisma/enums";
+import type { WorkItemStatus, WorkItemType } from "@/generated/prisma/enums";
 
 export interface AdoStatus {
   configured: boolean;
@@ -123,8 +123,10 @@ export async function lookupAdoWorkItem(userId: string, rawId: string) {
 export interface AdoWorkItemFilters {
   projectName?: string;
   status?: WorkItemStatus;
+  type?: WorkItemType;
   activeOnly?: boolean;
   iterationPath?: string;
+  severity?: string;
 }
 
 export async function listAdoWorkItems(
@@ -137,6 +139,8 @@ export async function listAdoWorkItems(
       source: "AZURE_DEVOPS",
       ...(filters.projectName ? { projectName: filters.projectName } : {}),
       ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.type ? { type: filters.type } : {}),
+      ...(filters.severity ? { severity: filters.severity } : {}),
       ...(filters.iterationPath
         ? { iterationPath: filters.iterationPath }
         : {}),
@@ -148,4 +152,27 @@ export async function listAdoWorkItems(
     include: { repo: { select: { id: true, name: true } } },
     omit: { embedding: true },
   });
+}
+
+/** Retrieve live pull requests from Azure DevOps projects or repositories. */
+export async function getAdoPullRequests(userId: string, projectName?: string, repoId?: string) {
+  const auth = await getAdoAuth(userId);
+  if (!auth) return [];
+
+  const targetProject = projectName || (await prisma.repo.findFirst({ where: { userId, source: "AZURE_DEVOPS" } }))?.name || "";
+  if (!targetProject) return [];
+
+  const prs = await fetchAdoPullRequests(auth, targetProject, repoId);
+  return prs.map((pr) => ({
+    id: pr.pullRequestId,
+    title: pr.title,
+    description: pr.description || null,
+    status: pr.status,
+    author: pr.createdBy?.displayName || "Unknown",
+    sourceBranch: pr.sourceRefName.replace("refs/heads/", ""),
+    targetBranch: pr.targetRefName.replace("refs/heads/", ""),
+    repoName: pr.repository?.name || targetProject,
+    url: pr.url,
+    createdAt: pr.creationDate,
+  }));
 }

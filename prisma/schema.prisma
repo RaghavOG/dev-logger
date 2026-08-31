@@ -169,15 +169,25 @@ model WorkItem {
   externalRef String?
   embedding   Float[]        @default([])
   // Azure DevOps metadata (null for manual / GitHub items)
-  projectName   String?
-  adoState      String?
-  adoType       String?
-  iterationPath String?
-  areaPath      String?
-  priority      Int?
-  adoTags       String[]       @default([])
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  projectName        String?
+  adoState           String?
+  adoType            String?
+  iterationPath      String?
+  areaPath           String?
+  priority           Int?
+  adoTags            String[]       @default([])
+  reproSteps         String?
+  acceptanceCriteria String?
+  severity           String?
+  assignedTo         String?
+  createdBy          String?
+  devOwner           String?
+  qaOwner            String?
+  parentId           String?
+  boardColumn        String?
+  commentsJson       Json?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   repo Repo?      @relation(fields: [repoId], references: [id], onDelete: SetNull)

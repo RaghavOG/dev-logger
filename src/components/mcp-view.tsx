@@ -106,6 +106,20 @@ const MCP_TOOLS: ToolItem[] = [
     examplePrompt: "List all my tracked repositories and open tasks.",
   },
   {
+    name: "devlogger_get_work_items",
+    category: "Recall & Search",
+    description: "Fetch backlog items with rich filters: type (Bug/Story), status, sprint iteration, and severity.",
+    params: ["type (optional)", "status (optional)", "projectName (optional)", "iterationPath (optional)", "severity (optional)"],
+    examplePrompt: "Get all open critical bugs assigned in the current sprint.",
+  },
+  {
+    name: "devlogger_get_pull_requests",
+    category: "Recall & Search",
+    description: "Fetch active and recent Pull Requests from Azure DevOps repositories to link PR context with work logs.",
+    params: ["projectName (optional)", "repoId (optional)"],
+    examplePrompt: "Show active pull requests in the auth-service repository.",
+  },
+  {
     name: "devlogger_get_stats",
     category: "Sync & Standup",
     description: "Get dashboard metrics: streaks, active days, and work item breakdowns.",
@@ -118,36 +132,56 @@ export function McpView() {
   const { showToast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [isLocal, setIsLocal] = useState(true);
+  const [origin, setOrigin] = useState("http://localhost:3000");
 
-  const urlTab = searchParams.get("tab") as "remote" | "cursor_local" | "vscode_local" | "claude_local" | null;
-  const initialTab = urlTab && ["remote", "cursor_local", "vscode_local", "claude_local"].includes(urlTab)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const isLocalHost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname.endsWith(".local");
+      setIsLocal(isLocalHost);
+      setOrigin(window.location.origin);
+      if (!isLocalHost) {
+        setActiveTab("remote");
+      }
+    }
+  }, []);
+
+  const urlTab = searchParams.get("tab") as "local" | "remote" | null;
+  const initialTab = urlTab && ["local", "remote"].includes(urlTab)
     ? urlTab
-    : "remote";
+    : "local";
 
-  const [activeTab, setActiveTab] = useState<"remote" | "cursor_local" | "vscode_local" | "claude_local">(initialTab);
+  const [activeTab, setActiveTab] = useState<"local" | "remote">(initialTab);
   const [copied, setCopied] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
 
   useEffect(() => {
-    if (urlTab && ["remote", "cursor_local", "vscode_local", "claude_local"].includes(urlTab) && urlTab !== activeTab) {
-      setActiveTab(urlTab);
+    if (urlTab && ["local", "remote"].includes(urlTab) && urlTab !== activeTab) {
+      if (urlTab === "local" && !isLocal) {
+        setActiveTab("remote");
+      } else {
+        setActiveTab(urlTab);
+      }
     }
-  }, [urlTab]);
+  }, [urlTab, isLocal, activeTab]);
 
-  const handleTabChange = (tab: "remote" | "cursor_local" | "vscode_local" | "claude_local") => {
+  const handleTabChange = (tab: "local" | "remote") => {
     setActiveTab(tab);
     router.replace(`/mcp?tab=${tab}`, { scroll: false });
   };
 
-  const remoteEndpointConfig = JSON.stringify(
+  const localMcpConfig = JSON.stringify(
     {
       mcpServers: {
         devlogger: {
           command: "npx",
           args: ["-y", "tsx", "src/mcp/index.ts"],
+          cwd: "${workspaceFolder}",
           env: {
-            DEVLOGGER_URL: "https://devlogger.yourcompany.com",
-            DEVLOGGER_API_KEY: "dl_live_xxxxxxxxxxxxxxxx",
+            DEVLOGGER_URL: origin,
           },
         },
       },
@@ -156,39 +190,16 @@ export function McpView() {
     2
   );
 
-  const localCursorConfig = JSON.stringify(
+  const remoteMcpConfig = JSON.stringify(
     {
       mcpServers: {
         devlogger: {
           command: "npx",
           args: ["-y", "tsx", "src/mcp/index.ts"],
-          cwd: "/path/to/dev-logger",
-        },
-      },
-    },
-    null,
-    2
-  );
-
-  const localVscodeConfig = JSON.stringify(
-    {
-      "mcp.servers": {
-        devlogger: {
-          command: "npx",
-          args: ["-y", "tsx", "${workspaceFolder}/src/mcp/index.ts"],
-        },
-      },
-    },
-    null,
-    2
-  );
-
-  const localClaudeConfig = JSON.stringify(
-    {
-      mcpServers: {
-        devlogger: {
-          command: "npx",
-          args: ["-y", "tsx", "/path/to/dev-logger/src/mcp/index.ts"],
+          env: {
+            DEVLOGGER_URL: origin,
+            DEVLOGGER_API_KEY: "dl_live_your_api_key_here",
+          },
         },
       },
     },
@@ -207,13 +218,7 @@ export function McpView() {
     ? MCP_TOOLS
     : MCP_TOOLS.filter((t) => t.category === activeCategory);
 
-  const activeSnippet = activeTab === "remote"
-    ? remoteEndpointConfig
-    : activeTab === "cursor_local"
-    ? localCursorConfig
-    : activeTab === "vscode_local"
-    ? localVscodeConfig
-    : localClaudeConfig;
+  const activeSnippet = (isLocal && activeTab === "local") ? localMcpConfig : remoteMcpConfig;
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-8 animate-fade-up">
@@ -254,62 +259,46 @@ export function McpView() {
             <span className="text-xs text-muted font-mono hidden sm:inline-block">JSON-RPC / stdio</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 rounded-xl border border-border-soft bg-surface-2 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => handleTabChange("remote")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "remote"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              Remote API (Recommended)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange("cursor_local")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "cursor_local"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              Cursor IDE
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange("vscode_local")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "vscode_local"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              VS Code / Copilot
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange("claude_local")}
-              className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
-                activeTab === "claude_local"
-                  ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              Claude Desktop
-            </button>
-          </div>
+          {isLocal ? (
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-soft bg-surface-2 p-1 text-xs max-w-md">
+              <button
+                type="button"
+                onClick={() => handleTabChange("local")}
+                className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
+                  activeTab === "local"
+                    ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                💻 Local IDE (Monorepo)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange("remote")}
+                className={`rounded-lg py-2 px-3 text-center font-medium transition-colors ${
+                  activeTab === "remote"
+                    ? "bg-surface text-accent shadow-sm font-semibold border border-accent/20"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                ☁️ Remote Client (API Key)
+              </button>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 text-xs text-muted">
+              <span className="font-semibold text-foreground">☁️ Remote Client Configuration</span>
+              <span>· Connect your IDE with an API Key</span>
+            </div>
+          )}
         </div>
 
         {/* Config Snippet Box */}
         <div className="relative min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 text-xs text-muted font-mono">
             <span className="truncate">
-              {activeTab === "remote" && "Standard Remote Setup (Endpoint URL + API Key)"}
-              {activeTab === "cursor_local" && "File: .cursor/mcp.json (Local monorepo only)"}
-              {activeTab === "vscode_local" && "File: .vscode/settings.json (Local monorepo only)"}
-              {activeTab === "claude_local" && "File: ~/Library/Application Support/Claude/claude_desktop_config.json"}
+              {isLocal && activeTab === "local"
+                ? "Paste into Cursor (.cursor/mcp.json), VS Code (.vscode/settings.json), or Claude Desktop"
+                : "Remote IDE Connection (Uses your generated API Key + Live Endpoint URL)"}
             </span>
             <button
               type="button"

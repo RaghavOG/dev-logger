@@ -20,11 +20,46 @@ export interface AdoWorkItemFields {
   "System.AreaPath"?: string;
   "Microsoft.VSTS.Common.Priority"?: number;
   "System.Tags"?: string;
+  "Microsoft.VSTS.TCM.ReproSteps"?: string;
+  "Microsoft.VSTS.Common.AcceptanceCriteria"?: string;
+  "Microsoft.VSTS.Common.Severity"?: string;
+  "System.AssignedTo"?: { displayName?: string; uniqueName?: string } | string;
+  "System.CreatedBy"?: { displayName?: string; uniqueName?: string } | string;
+  "Custom.DevOwner"?: string;
+  "Custom.QAOwner"?: string;
+  "System.BoardColumn"?: string;
+}
+
+export interface AdoWorkItemRelation {
+  rel: string;
+  url: string;
+  attributes?: { name?: string; comment?: string };
 }
 
 export interface AdoWorkItem {
   id: number;
   fields: AdoWorkItemFields;
+  relations?: AdoWorkItemRelation[];
+}
+
+export interface AdoComment {
+  id: number;
+  text: string;
+  createdBy: { displayName: string };
+  createdDate: string;
+}
+
+export interface AdoPullRequest {
+  pullRequestId: number;
+  title: string;
+  description?: string;
+  status: "active" | "completed" | "abandoned";
+  createdBy: { displayName: string };
+  creationDate: string;
+  sourceRefName: string;
+  targetRefName: string;
+  repository: { id: string; name: string };
+  url: string;
 }
 
 export const ADO_WORK_ITEM_FIELDS = [
@@ -37,6 +72,14 @@ export const ADO_WORK_ITEM_FIELDS = [
   "System.AreaPath",
   "Microsoft.VSTS.Common.Priority",
   "System.Tags",
+  "Microsoft.VSTS.TCM.ReproSteps",
+  "Microsoft.VSTS.Common.AcceptanceCriteria",
+  "Microsoft.VSTS.Common.Severity",
+  "System.AssignedTo",
+  "System.CreatedBy",
+  "Custom.DevOwner",
+  "Custom.QAOwner",
+  "System.BoardColumn",
 ] as const;
 
 /** Resolve Azure DevOps credentials: OAuth token preferred, PAT fallback. */
@@ -91,6 +134,46 @@ export async function adoFetch<T>(
   }
 
   return response.json() as Promise<T>;
+}
+
+/** Fetch discussion thread comments for a specific work item. */
+export async function fetchAdoComments(
+  auth: AdoAuth,
+  project: string,
+  workItemId: number
+): Promise<AdoComment[]> {
+  try {
+    const res = await adoFetch<{ comments?: AdoComment[] }>(
+      auth,
+      `/${encodeURIComponent(project)}/_apis/wit/workitems/${workItemId}/comments?api-version=${ADO_API_VERSION}&$top=20`
+    );
+    return res.comments ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Fetch active/recent Pull Requests for a repository or project. */
+export async function fetchAdoPullRequests(
+  auth: AdoAuth,
+  project: string,
+  repoId?: string
+): Promise<AdoPullRequest[]> {
+  try {
+    const path = repoId
+      ? `/${encodeURIComponent(project)}/_apis/git/repositories/${repoId}/pullrequests?api-version=${ADO_API_VERSION}&searchCriteria.status=all&$top=20`
+      : `/${encodeURIComponent(project)}/_apis/git/pullrequests?api-version=${ADO_API_VERSION}&searchCriteria.status=all&$top=20`;
+    const res = await adoFetch<{ value?: AdoPullRequest[] }>(auth, path);
+    return res.value ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function extractDisplayName(field?: { displayName?: string; uniqueName?: string } | string | null): string | null {
+  if (!field) return null;
+  if (typeof field === "string") return field.trim();
+  return field.displayName || field.uniqueName || null;
 }
 
 export function mapAdoType(adoType: string): WorkItemType {
