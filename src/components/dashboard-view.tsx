@@ -75,7 +75,7 @@ export function DashboardView() {
       <WeeklyRecapCard />
 
       <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Log entries" value={stats.totals.logs} href="/" />
+        <StatCard label="Log entries" value={stats.totals.logs} href="/today" />
         <StatCard label="Repos" value={stats.totals.repos} href="/repos" />
         <StatCard
           label="Work items"

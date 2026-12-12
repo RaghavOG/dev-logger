@@ -173,10 +173,18 @@ export async function syncAzureDevops(
   const activeQuery =
     "SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Done', 'Removed', 'Resolved') ORDER BY [System.ChangedDate] DESC";
 
-  const [assignedCount, activeCount] = await Promise.all([
-    importWorkItemsByWiql(adoAuth, userId, assignedQuery, projectRepoIds),
-    importWorkItemsByWiql(adoAuth, userId, activeQuery, projectRepoIds),
-  ]);
+  const assignedCount = await importWorkItemsByWiql(
+    adoAuth,
+    userId,
+    assignedQuery,
+    projectRepoIds
+  );
+  const activeCount = await importWorkItemsByWiql(
+    adoAuth,
+    userId,
+    activeQuery,
+    projectRepoIds
+  );
 
   return {
     repos: repoCount,

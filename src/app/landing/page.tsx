@@ -2,14 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { copyToClipboard } from "@/lib/clipboard";
 import { ThemeToggle } from "@/components/theme-provider";
 
 export default function LandingPage() {
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<"ask" | "graph" | "standup">("ask");
 
-  const copyQuickstart = () => {
-    navigator.clipboard.writeText("git clone https://github.com/your-org/dev-logger.git && cd dev-logger && ./dev.sh start");
+  const copyQuickstart = async () => {
+    const ok = await copyToClipboard(
+      "git clone https://github.com/your-org/dev-logger.git && cd dev-logger && ./dev.sh start"
+    );
+    if (!ok) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

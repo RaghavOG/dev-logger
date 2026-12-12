@@ -13,7 +13,7 @@ export function DashboardEngagementBanner() {
 
   return (
     <Link
-      href="/"
+      href="/today"
       className={`card card-hover flex items-center justify-between gap-4 p-4 transition ${
         streak.streakAtRisk
           ? "border-amber-500/30 bg-amber-500/5"

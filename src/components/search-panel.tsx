@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { api } from "@/lib/api-client";
 import type { SearchHitDto } from "@/types/api";
 
@@ -30,11 +30,14 @@ export function SearchPanel() {
   const [searched, setSearched] = useState(false);
   const [kindFilter, setKindFilter] = useState<string>("ALL");
   const [sarcasticQuote, setSarcasticQuote] = useState(SARCASTIC_LOADING_MESSAGES[0]);
+  const searchSeqRef = useRef(0);
 
   const search = useCallback(async (q: string) => {
+    const seq = ++searchSeqRef.current;
     if (!q.trim()) {
       setResults([]);
       setSearched(false);
+      setBusy(false);
       return;
     }
     setBusy(true);
@@ -43,14 +46,19 @@ export function SearchPanel() {
     setSarcasticQuote(SARCASTIC_LOADING_MESSAGES[randomIdx]);
 
     try {
-      setResults(
-        await api<SearchHitDto[]>(`/api/search?q=${encodeURIComponent(q.trim())}&limit=20`)
+      const hits = await api<SearchHitDto[]>(
+        `/api/search?q=${encodeURIComponent(q.trim())}&limit=20`
       );
+      if (seq !== searchSeqRef.current) return;
+      setResults(hits);
       setSearched(true);
     } catch {
+      if (seq !== searchSeqRef.current) return;
       setResults([]);
     } finally {
-      setBusy(false);
+      if (seq === searchSeqRef.current) {
+        setBusy(false);
+      }
     }
   }, []);
 

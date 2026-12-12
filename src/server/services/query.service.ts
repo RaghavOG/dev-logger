@@ -3,7 +3,8 @@ import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { chatCompletion, embedText } from "@/lib/ai/client";
 import { rankBySimilarity } from "@/lib/similarity";
-import { assertUserWithinQuota, recordLlmUsage } from "@/server/services/quota.service";
+import { formatUtcDate } from "@/lib/date";
+import { embedTextWithQuota, assertUserWithinQuota, recordLlmUsage } from "@/server/services/quota.service";
 
 export const querySchema = z.object({
   question: z.string().trim().min(1).max(2000),
@@ -90,7 +91,9 @@ export async function answerQuestion(
         _min: { date: true },
         _max: { date: true },
       }),
-      embedText(input.question, { modelId: input.embeddingModelId }),
+      embedTextWithQuota(userId, input.question, "EMBEDDING_QUERY", {
+        modelId: input.embeddingModelId,
+      }),
     ]);
 
   const hasEmbeddings = questionEmbedding.length > 0;
@@ -129,7 +132,7 @@ export async function answerQuestion(
   const logContext = effectiveLogs
     .map(
       (l) =>
-        `- [${format(l.date, "yyyy-MM-dd")}]${l.repo ? ` (${l.repo.name})` : ""}${
+        `- [${formatUtcDate(l.date)}]${l.repo ? ` (${l.repo.name})` : ""}${
           l.workItem ? ` [${l.workItem.type}: ${l.workItem.title}]` : ""
         }: ${l.content}`
     )

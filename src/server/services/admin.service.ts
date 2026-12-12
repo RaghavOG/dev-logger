@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { USD_TO_INR_RATE, usdToInr } from "@/lib/llm-pricing";
+import { ForbiddenError, NotFoundError } from "@/server/auth-helpers";
+import { getCycleRange } from "@/server/services/quota.service";
 import { subDays, format, startOfDay, startOfMonth, getDate, getDaysInMonth } from "date-fns";
 
 export interface AdminOverviewStats {
@@ -168,6 +170,10 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
       tokenQuotaMonthly: true,
       isQuotaBlocked: true,
       llmCallLogs: {
+        where: {
+          createdAt: { gte: currentMonthStart },
+          status: "SUCCESS",
+        },
         select: {
           costUsd: true,
           totalTokens: true,
@@ -243,6 +249,8 @@ export async function getAdminUsersList(options?: {
     where.role = options.role;
   }
 
+  const cycleLookback = subDays(new Date(), 32);
+
   const [totalCount, users] = await Promise.all([
     prisma.user.count({ where }),
     prisma.user.findMany({
@@ -260,9 +268,14 @@ export async function getAdminUsersList(options?: {
         quotaResetDay: true,
         isQuotaBlocked: true,
         llmCallLogs: {
+          where: {
+            createdAt: { gte: cycleLookback },
+            status: "SUCCESS",
+          },
           select: {
             costUsd: true,
             totalTokens: true,
+            createdAt: true,
           },
         },
       },
@@ -270,8 +283,10 @@ export async function getAdminUsersList(options?: {
   ]);
 
   const mappedUsers = users.map((u) => {
-    const spendUsd = u.llmCallLogs.reduce((acc: number, c: { costUsd: number }) => acc + c.costUsd, 0);
-    const tokens = u.llmCallLogs.reduce((acc: number, c: { totalTokens: number }) => acc + c.totalTokens, 0);
+    const { start: cycleStart } = getCycleRange(u.quotaResetDay);
+    const cycleLogs = u.llmCallLogs.filter((c) => c.createdAt >= cycleStart);
+    const spendUsd = cycleLogs.reduce((acc: number, c: { costUsd: number }) => acc + c.costUsd, 0);
+    const tokens = cycleLogs.reduce((acc: number, c: { totalTokens: number }) => acc + c.totalTokens, 0);
     const percentUsed =
       u.monthlyBudgetUsd > 0 ? Math.min(100, Math.round((spendUsd / u.monthlyBudgetUsd) * 100)) : 0;
 
@@ -287,7 +302,7 @@ export async function getAdminUsersList(options?: {
       currentSpendUsd: Math.round(spendUsd * 10000) / 10000,
       currentSpendInr: Math.round(usdToInr(spendUsd) * 100) / 100,
       totalTokens: tokens,
-      totalCalls: u.llmCallLogs.length,
+      totalCalls: cycleLogs.length,
       percentUsed,
     };
   });
@@ -318,7 +333,7 @@ export async function getUserDetailedUsage(userId: string) {
     },
   });
 
-  if (!user) throw new Error("User not found");
+  if (!user) throw new NotFoundError("User not found");
 
   const [logs, modelGroups] = await Promise.all([
     prisma.llmCallLog.findMany({
@@ -367,9 +382,22 @@ export async function updateUserQuotaAndRole(
     resetUsage?: boolean;
   }
 ) {
-  // Only SUPER_ADMIN can assign ADMIN or SUPER_ADMIN roles
-  if (data.role && data.role !== "USER" && actorRole !== "SUPER_ADMIN") {
-    throw new Error("Only Super Administrators can promote users to Admin or Super Admin.");
+  const targetUser = await prisma.user.findUnique({
+    where: { id: targetUserId },
+    select: { id: true, role: true },
+  });
+  if (!targetUser) {
+    throw new NotFoundError("User not found");
+  }
+
+  // Only SUPER_ADMIN can modify ADMIN/SUPER_ADMIN accounts or assign non-USER roles
+  if (actorRole !== "SUPER_ADMIN") {
+    if (targetUser.role === "ADMIN" || targetUser.role === "SUPER_ADMIN") {
+      throw new ForbiddenError("Only Super Administrators can modify Admin or Super Admin accounts.");
+    }
+    if (data.role && data.role !== "USER") {
+      throw new ForbiddenError("Only Super Administrators can promote users to Admin or Super Admin.");
+    }
   }
 
   const updateData: any = {};

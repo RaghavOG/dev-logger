@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import OpenAI from "openai";
 import {
   getDefaultProvider,
@@ -12,7 +13,8 @@ function cacheKey(profile: ModelProfile): string {
   const provider = getDefaultProvider();
   const baseUrl = profile.baseUrl ?? provider?.baseUrl ?? "default";
   const apiKey = profile.apiKey ?? provider?.apiKey ?? "";
-  return `${baseUrl}::${apiKey.slice(0, 8)}`;
+  const keyHash = crypto.createHash("sha256").update(apiKey).digest("hex");
+  return `${baseUrl}::${keyHash}`;
 }
 
 function getClientForProfile(profile: ModelProfile): OpenAI | null {

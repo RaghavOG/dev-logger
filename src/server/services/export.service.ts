@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { formatUtcDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export async function exportLogsMarkdown(userId: string, repoId?: string) {
@@ -16,7 +17,7 @@ export async function exportLogsMarkdown(userId: string, repoId?: string) {
 
   let currentDate = "";
   for (const log of logs) {
-    const dateStr = format(log.date, "yyyy-MM-dd");
+    const dateStr = formatUtcDate(log.date);
     if (dateStr !== currentDate) {
       currentDate = dateStr;
       lines.push(`## ${dateStr}`, "");

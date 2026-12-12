@@ -63,8 +63,8 @@ export function getQuarterDateRange(year: number, quarter: "Q1" | "Q2" | "Q3" | 
     };
   }
   return {
-    start: startOfYear(new Date(`${year}-01-01T00:00:00.000Z`)),
-    end: endOfYear(new Date(`${year}-12-31T23:59:59.999Z`)),
+    start: new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0)),
+    end: new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999)),
     label: `Full Year ${year}`,
   };
 }
@@ -173,10 +173,13 @@ export async function generateAppraisalPacket(
   }
 
   // Extract resolved blockers & highlights
+  const formatShortUtc = (d: Date) =>
+    d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
   const resolvedBlockers: string[] = [];
   for (const log of logs) {
     if (log.tags.includes("blocker") || log.tags.includes("fix") || log.tags.includes("resolved")) {
-      resolvedBlockers.push(`${format(log.date, "MMM d")}: ${log.content}`);
+      resolvedBlockers.push(`${formatShortUtc(log.date)}: ${log.content}`);
     }
   }
 
@@ -185,7 +188,7 @@ export async function generateAppraisalPacket(
     description: data.description,
     logCount: data.logs.length,
     completedItems: data.items.map((i) => (i.externalRef ? `#${i.externalRef} ${i.title}` : i.title)),
-    recentHighlights: data.logs.slice(-5).map((l) => `${format(l.date, "MMM d")}: ${l.content}`),
+    recentHighlights: data.logs.slice(-5).map((l) => `${formatShortUtc(l.date)}: ${l.content}`),
   }));
 
   // Generate Executive Summary

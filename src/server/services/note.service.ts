@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { embedText } from "@/lib/ai/client";
+import { assertRepoOwnedByUser } from "@/server/ownership";
+import { embedTextWithQuota } from "@/server/services/quota.service";
 import { removeGraphNode, syncNote } from "@/server/services/graph.service";
 
 export const createNoteSchema = z.object({
@@ -25,7 +26,12 @@ export async function createNote(
   userId: string,
   input: z.infer<typeof createNoteSchema>
 ) {
-  const embedding = await embedText(`${input.title}\n\n${input.content}`);
+  await assertRepoOwnedByUser(userId, input.repoId);
+  const embedding = await embedTextWithQuota(
+    userId,
+    `${input.title}\n\n${input.content}`,
+    "EMBEDDING_NOTE"
+  );
 
   const note = await prisma.note.create({
     data: {
@@ -59,9 +65,23 @@ export async function updateNote(
   const existing = await prisma.note.findFirst({ where: { id, userId } });
   if (!existing) return null;
 
+  await assertRepoOwnedByUser(userId, input.repoId);
+
   const title = input.title ?? existing.title;
   const content = input.content ?? existing.content;
   const contentChanged = title !== existing.title || content !== existing.content;
+
+  let nextEmbedding: number[] | undefined;
+  if (contentChanged) {
+    const embedded = await embedTextWithQuota(
+      userId,
+      `${title}\n\n${content}`,
+      "EMBEDDING_NOTE"
+    );
+    if (embedded.length > 0) {
+      nextEmbedding = embedded;
+    }
+  }
 
   const note = await prisma.note.update({
     where: { id },
@@ -72,9 +92,7 @@ export async function updateNote(
       ...(input.tags !== undefined
         ? { tags: input.tags.map((t) => t.toLowerCase()) }
         : {}),
-      ...(contentChanged
-        ? { embedding: await embedText(`${title}\n\n${content}`) }
-        : {}),
+      ...(nextEmbedding !== undefined ? { embedding: nextEmbedding } : {}),
     },
     include: { repo: { select: { id: true, name: true } } },
     omit: { embedding: true },
@@ -91,7 +109,9 @@ export async function updateNote(
   return note;
 }
 
-export async function deleteNote(userId: string, id: string) {
-  await prisma.note.deleteMany({ where: { id, userId } });
-  await removeGraphNode("Note", id);
+export async function deleteNote(userId: string, id: string): Promise<boolean> {
+  const deleted = await prisma.note.deleteMany({ where: { id, userId } });
+  if (deleted.count === 0) return false;
+  await removeGraphNode("Note", id, userId);
+  return true;
 }

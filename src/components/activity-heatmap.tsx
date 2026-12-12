@@ -206,7 +206,14 @@ export function ActivityHeatmap({
         <div className="min-h-[20px] font-mono text-[11px] text-foreground">
           {hoveredDay ? (
             <span>
-              <strong>{hoveredDay.count} logs</strong> on {format(new Date(hoveredDay.date), "EEE, MMM d, yyyy")}
+              <strong>{hoveredDay.count} logs</strong> on{" "}
+              {new Date(`${hoveredDay.date}T00:00:00Z`).toLocaleDateString("en-US", {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
             </span>
           ) : (
             <span className="text-muted">

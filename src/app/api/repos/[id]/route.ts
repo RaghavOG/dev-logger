@@ -16,6 +16,7 @@ export const GET = withErrorHandling(async (_request: NextRequest, context: Cont
 export const DELETE = withErrorHandling(async (_request: NextRequest, context: Context) => {
   const userId = await requireUserId();
   const { id } = await context.params;
-  await deleteRepo(userId, id);
+  const deleted = await deleteRepo(userId, id);
+  if (!deleted) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 });

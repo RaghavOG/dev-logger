@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { getOpenApiSpec } from "@/lib/openapi";
+import { copyToClipboard } from "@/lib/clipboard";
 import { useToast } from "@/components/toast-provider";
 
 export default function ApiDocsPage() {
@@ -14,8 +15,12 @@ export default function ApiDocsPage() {
   const paths = Object.entries(spec.paths);
   const tags = ["All", ...spec.tags.map((t) => t.name)];
 
-  const copyText = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+  const copyText = async (text: string, label: string) => {
+    const ok = await copyToClipboard(text);
+    if (!ok) {
+      showToast(`Failed to copy ${label}`, "error");
+      return;
+    }
     setCopied(label);
     showToast(`${label} copied!`, "success");
     setTimeout(() => setCopied(null), 2000);

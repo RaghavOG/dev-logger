@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { embedText } from "@/lib/ai/client";
+import { embedTextWithQuota } from "@/server/services/quota.service";
 import { syncRepo, syncWorkItem } from "@/server/services/graph.service";
 import type {
   ItemSource,
@@ -118,9 +118,17 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
       : "",
   ].filter(Boolean).join("\n\n");
 
-  const embedding = contentChanged
-    ? await embedText(richTextToEmbed)
-    : undefined;
+  let embedding: number[] | undefined;
+  if (contentChanged) {
+    const embedded = await embedTextWithQuota(
+      input.userId,
+      richTextToEmbed,
+      "EMBEDDING_SYNC"
+    );
+    if (embedded.length > 0) {
+      embedding = embedded;
+    }
+  }
 
   const data = {
     title: input.title,
@@ -149,16 +157,22 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
     ...(embedding !== undefined ? { embedding } : {}),
   };
 
-  const item = existing
-    ? await prisma.workItem.update({ where: { id: existing.id }, data })
-    : await prisma.workItem.create({
-        data: {
-          ...data,
-          userId: input.userId,
-          source: input.source,
-          externalRef: input.externalRef,
-        },
-      });
+  const item = await prisma.workItem.upsert({
+    where: {
+      userId_source_externalRef: {
+        userId: input.userId,
+        source: input.source,
+        externalRef: input.externalRef,
+      },
+    },
+    update: data,
+    create: {
+      ...data,
+      userId: input.userId,
+      source: input.source,
+      externalRef: input.externalRef,
+    },
+  });
 
   await syncWorkItem({
     id: item.id,

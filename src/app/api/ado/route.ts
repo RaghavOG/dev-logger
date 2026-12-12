@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { requireUserId } from "@/server/auth-helpers";
 import { withErrorHandling } from "@/server/api-utils";
 import { getAdoStatus, listAdoWorkItems } from "@/server/services/ado.service";
+
+const adoQuerySchema = z.object({
+  projectName: z.string().min(1).optional(),
+  iterationPath: z.string().min(1).optional(),
+  status: z.enum(["OPEN", "IN_PROGRESS", "DONE"]).optional(),
+  activeOnly: z.boolean().default(false),
+});
 
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const userId = await requireUserId();
@@ -11,21 +19,12 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     return NextResponse.json(await getAdoStatus(userId));
   }
 
-  const projectName = params.get("project") ?? undefined;
-  const iteration = params.get("iteration") ?? undefined;
-  const status = params.get("status") as
-    | "OPEN"
-    | "IN_PROGRESS"
-    | "DONE"
-    | undefined;
-  const activeOnly = params.get("active") === "true";
+  const parsed = adoQuerySchema.parse({
+    projectName: params.get("project") || undefined,
+    iterationPath: params.get("iteration") || undefined,
+    status: params.get("status") || undefined,
+    activeOnly: params.get("active") === "true",
+  });
 
-  return NextResponse.json(
-    await listAdoWorkItems(userId, {
-      projectName,
-      iterationPath: iteration,
-      status,
-      activeOnly,
-    })
-  );
+  return NextResponse.json(await listAdoWorkItems(userId, parsed));
 });

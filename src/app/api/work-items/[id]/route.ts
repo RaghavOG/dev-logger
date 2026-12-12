@@ -21,6 +21,7 @@ export const PATCH = withErrorHandling(async (request: NextRequest, context: Con
 export const DELETE = withErrorHandling(async (_request: NextRequest, context: Context) => {
   const userId = await requireUserId();
   const { id } = await context.params;
-  await deleteWorkItem(userId, id);
+  const deleted = await deleteWorkItem(userId, id);
+  if (!deleted) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 });

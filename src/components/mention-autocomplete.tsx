@@ -230,6 +230,9 @@ export function MentionAutocomplete({
     }, 10);
   };
 
+  const insertSuggestionRef = useRef(insertSuggestion);
+  insertSuggestionRef.current = insertSuggestion;
+
   useEffect(() => {
     if (!active || suggestions.length === 0) return;
 
@@ -243,7 +246,7 @@ export function MentionAutocomplete({
       } else if (e.key === "Tab" || (e.key === "Enter" && !e.metaKey && !e.ctrlKey)) {
         if (suggestions[selectedIndex]) {
           e.preventDefault();
-          insertSuggestion(suggestions[selectedIndex]);
+          insertSuggestionRef.current(suggestions[selectedIndex]);
         }
       } else if (e.key === "Escape") {
         setActive(false);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { embedText } from "@/lib/ai/client";
+import { embedTextWithQuota } from "@/server/services/quota.service";
 import { rankBySimilarity } from "@/lib/similarity";
 
 export const searchSchema = z.object({
@@ -42,7 +42,7 @@ export async function searchKnowledge(
       take: 100,
       include: { repo: { select: { name: true } } },
     }),
-    embedText(input.q),
+    embedTextWithQuota(userId, input.q, "EMBEDDING_SEARCH"),
   ]);
 
   const limit = input.limit;

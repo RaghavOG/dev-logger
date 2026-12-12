@@ -75,11 +75,15 @@ export async function syncWorkItem(item: {
      MERGE (d)-[:WORKS_ON]->(w)`,
     item
   );
+  await runCypher(
+    `MATCH (w:WorkItem {id: $id, userId: $userId})-[r:BELONGS_TO]->(:Repo) DELETE r`,
+    { id: item.id, userId: item.userId }
+  );
   if (item.repoId) {
     await runCypher(
-      `MATCH (w:WorkItem {id: $id}), (r:Repo {id: $repoId})
+      `MATCH (w:WorkItem {id: $id, userId: $userId}), (r:Repo {id: $repoId, userId: $userId})
        MERGE (w)-[:BELONGS_TO]->(r)`,
-      { id: item.id, repoId: item.repoId }
+      { id: item.id, userId: item.userId, repoId: item.repoId }
     );
   }
 }
@@ -107,18 +111,22 @@ export async function syncLogEntry(log: {
       snippet: log.content.slice(0, 120),
     }
   );
+  await runCypher(
+    `MATCH (l:LogEntry {id: $id, userId: $userId})-[r:IN_REPO|ABOUT]->() DELETE r`,
+    { id: log.id, userId: log.userId }
+  );
   if (log.repoId) {
     await runCypher(
-      `MATCH (l:LogEntry {id: $id}), (r:Repo {id: $repoId})
+      `MATCH (l:LogEntry {id: $id, userId: $userId}), (r:Repo {id: $repoId, userId: $userId})
        MERGE (l)-[:IN_REPO]->(r)`,
-      { id: log.id, repoId: log.repoId }
+      { id: log.id, userId: log.userId, repoId: log.repoId }
     );
   }
   if (log.workItemId) {
     await runCypher(
-      `MATCH (l:LogEntry {id: $id}), (w:WorkItem {id: $workItemId})
+      `MATCH (l:LogEntry {id: $id, userId: $userId}), (w:WorkItem {id: $workItemId, userId: $userId})
        MERGE (l)-[:ABOUT]->(w)`,
-      { id: log.id, workItemId: log.workItemId }
+      { id: log.id, userId: log.userId, workItemId: log.workItemId }
     );
   }
   await syncTags(log.userId, log.id, "LogEntry", log.tags);
@@ -140,11 +148,15 @@ export async function syncNote(note: {
      MERGE (d)-[:WROTE]->(n)`,
     { id: note.id, userId: note.userId, title: note.title }
   );
+  await runCypher(
+    `MATCH (n:Note {id: $id, userId: $userId})-[r:DOCUMENTS]->(:Repo) DELETE r`,
+    { id: note.id, userId: note.userId }
+  );
   if (note.repoId) {
     await runCypher(
-      `MATCH (n:Note {id: $id}), (r:Repo {id: $repoId})
+      `MATCH (n:Note {id: $id, userId: $userId}), (r:Repo {id: $repoId, userId: $userId})
        MERGE (n)-[:DOCUMENTS]->(r)`,
-      { id: note.id, repoId: note.repoId }
+      { id: note.id, userId: note.userId, repoId: note.repoId }
     );
   }
   await syncTags(note.userId, note.id, "Note", note.tags);
@@ -156,12 +168,16 @@ async function syncTags(
   nodeLabel: "LogEntry" | "Note",
   tags: string[]
 ) {
+  await runCypher(
+    `MATCH (n:${nodeLabel} {id: $nodeId, userId: $userId})-[r:TAGGED]->(:Tag) DELETE r`,
+    { nodeId, userId }
+  );
   for (const tag of tags) {
     await runCypher(
       `MERGE (t:Tag {id: $tagId})
        SET t.name = $name, t.userId = $userId
        WITH t
-       MATCH (n:${nodeLabel} {id: $nodeId})
+       MATCH (n:${nodeLabel} {id: $nodeId, userId: $userId})
        MERGE (n)-[:TAGGED]->(t)`,
       { tagId: tagId(userId, tag), name: tag.toLowerCase(), userId, nodeId }
     );
@@ -170,9 +186,10 @@ async function syncTags(
 
 export async function removeGraphNode(
   label: "Repo" | "WorkItem" | "LogEntry" | "Note",
-  id: string
+  id: string,
+  userId: string
 ) {
-  await runCypher(`MATCH (n:${label} {id: $id}) DETACH DELETE n`, { id });
+  await runCypher(`MATCH (n:${label} {id: $id, userId: $userId}) DETACH DELETE n`, { id, userId });
 }
 
 interface RawNode {

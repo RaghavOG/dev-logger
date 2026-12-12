@@ -260,7 +260,14 @@ export function GraphView() {
           backgroundColor="#0b0f17"
           nodeLabel={(node) => {
             const n = node as unknown as GraphDataDto["nodes"][number];
-            return `<div class="p-1.5 text-xs font-sans font-medium text-white bg-black/80 rounded border border-white/20">${n.label}: <strong>${n.name}</strong></div>`;
+            const esc = (s: string) =>
+              s
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+            return `<div class="p-1.5 text-xs font-sans font-medium text-white bg-black/80 rounded border border-white/20">${esc(n.label)}: <strong>${esc(n.name)}</strong></div>`;
           }}
           onNodeClick={(node) => {
             const n = node as unknown as GraphDataDto["nodes"][number];

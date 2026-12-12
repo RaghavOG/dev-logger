@@ -159,7 +159,18 @@ export async function getAdoPullRequests(userId: string, projectName?: string, r
   const auth = await getAdoAuth(userId);
   if (!auth) return [];
 
-  const targetProject = projectName || (await prisma.repo.findFirst({ where: { userId, source: "AZURE_DEVOPS" } }))?.name || "";
+  let targetProject = projectName;
+  if (!targetProject) {
+    const firstAdoRepo = await prisma.repo.findFirst({
+      where: { userId, source: "AZURE_DEVOPS" },
+      select: { name: true },
+    });
+    if (firstAdoRepo?.name) {
+      targetProject = firstAdoRepo.name.includes("/")
+        ? firstAdoRepo.name.split("/")[0]
+        : firstAdoRepo.name;
+    }
+  }
   if (!targetProject) return [];
 
   const prs = await fetchAdoPullRequests(auth, targetProject, repoId);

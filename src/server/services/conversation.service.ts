@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { assertRepoOwnedByUser } from "@/server/ownership";
 import {
   answerQuestion,
   querySchema,
@@ -63,6 +64,8 @@ export async function createConversation(
   userId: string,
   input: z.infer<typeof createConversationSchema> = {}
 ) {
+  await assertRepoOwnedByUser(userId, input.repoId);
+
   return prisma.conversation.create({
     data: {
       userId,
@@ -78,6 +81,8 @@ export async function updateConversation(
   id: string,
   input: z.infer<typeof updateConversationSchema>
 ) {
+  await assertRepoOwnedByUser(userId, input.repoId);
+
   const existing = await prisma.conversation.findFirst({ where: { id, userId } });
   if (!existing) return null;
 

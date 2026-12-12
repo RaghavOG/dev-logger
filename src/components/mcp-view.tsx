@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiKeysManager } from "@/components/api-keys-manager";
 import { useToast } from "@/components/toast-provider";
+import { copyToClipboard as safeCopy } from "@/lib/clipboard";
 
 interface ToolItem {
   name: string;
@@ -207,8 +208,12 @@ export function McpView() {
     2
   );
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string, id: string) => {
+    const ok = await safeCopy(text);
+    if (!ok) {
+      showToast("Failed to copy to clipboard", "error");
+      return;
+    }
     setCopied(id);
     showToast("Configuration copied to clipboard!", "success");
     setTimeout(() => setCopied(null), 2000);

@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatUtcDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import {
   computeMilestones,
@@ -17,7 +17,7 @@ export interface EngagementStats {
 }
 
 export async function getEngagementStats(userId: string): Promise<EngagementStats> {
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = formatUtcDate(new Date());
 
   const [distinctDates, todayCount, totalLogs, weekLogs] = await Promise.all([
     prisma.$queryRaw<Array<{ date: Date }>>`
@@ -37,7 +37,7 @@ export async function getEngagementStats(userId: string): Promise<EngagementStat
     }),
   ]);
 
-  const dateStrings = distinctDates.map((d) => format(d.date, "yyyy-MM-dd"));
+  const dateStrings = distinctDates.map((d) => formatUtcDate(d.date));
   const streak = computeStreak(dateStrings);
   streak.todayCount = todayCount;
 
@@ -53,8 +53,6 @@ export async function getEngagementStats(userId: string): Promise<EngagementStat
 }
 
 function subDaysStart(days: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  d.setHours(0, 0, 0, 0);
-  return d;
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days, 0, 0, 0, 0));
 }

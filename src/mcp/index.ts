@@ -11,7 +11,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import { embedText } from "../lib/ai/client";
+import { formatUtcDate } from "../lib/date";
+import { embedTextWithQuota } from "../server/services/quota.service";
 import { rankBySimilarity } from "../lib/similarity";
 import { syncLogEntry, fetchGraph, removeGraphNode } from "../server/services/graph.service";
 import { buildStandupExport } from "../server/services/recap.service";
@@ -19,34 +20,27 @@ import { answerQuestion } from "../server/services/query.service";
 import { createNote, listNotes } from "../server/services/note.service";
 import { syncAzureDevops } from "../server/services/sync/azure-devops";
 import { getDashboardStats } from "../server/services/stats.service";
-import { getAdoAuth, fetchAdoPullRequests, type AdoPullRequest } from "../lib/ado/client";
+import { getAdoPullRequests } from "../server/services/ado.service";
+import { getAdoAuth } from "../lib/ado/client";
 import { validateApiKey } from "../server/services/api-key.service";
-import { format } from "date-fns";
 
 const server = new McpServer({
   name: "devlogger-mcp-server",
   version: "1.0.0",
 });
 
-async function getOrCreateDefaultUser(): Promise<string> {
-  const apiKey = process.env.DEVLOGGER_API_KEY;
-  if (apiKey) {
-    const validatedUserId = await validateApiKey(apiKey);
-    if (validatedUserId) return validatedUserId;
+async function requireMcpUser(): Promise<string> {
+  const apiKey = process.env.DEVLOGGER_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error(
+      "Missing DEVLOGGER_API_KEY. Generate an API key in DevLogger (/mcp) and set DEVLOGGER_API_KEY."
+    );
   }
-
-  const user = await prisma.user.findFirst({
-    orderBy: { email: "asc" },
-  });
-  if (user) return user.id;
-
-  const created = await prisma.user.create({
-    data: {
-      email: "developer@local",
-      name: "Developer",
-    },
-  });
-  return created.id;
+  const validatedUserId = await validateApiKey(apiKey);
+  if (!validatedUserId) {
+    throw new Error("Invalid or revoked DEVLOGGER_API_KEY.");
+  }
+  return validatedUserId;
 }
 
 // 1. Get Past Logs
@@ -61,14 +55,17 @@ server.tool(
   },
   async ({ limit = 20, repoName, fromDate, toDate }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       let repoId: string | undefined;
 
       if (repoName) {
         const repo = await prisma.repo.findFirst({
           where: { userId, name: { contains: repoName, mode: "insensitive" } },
         });
-        if (repo) repoId = repo.id;
+        if (!repo) {
+          return { content: [{ type: "text", text: "[]" }] };
+        }
+        repoId = repo.id;
       }
 
       const logs = await prisma.logEntry.findMany({
@@ -124,9 +121,9 @@ server.tool(
     tags: z.array(z.string()).optional().describe("Optional tags (e.g. ['bugfix', 'redis'])"),
     date: z.string().optional().describe("Date in YYYY-MM-DD format (defaults to today)"),
   },
-  async ({ content, repoName, ticketRef, tags = [], date = format(new Date(), "yyyy-MM-dd") }) => {
+  async ({ content, repoName, ticketRef, tags = [], date = formatUtcDate(new Date()) }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       let repoId: string | null = null;
       let workItemId: string | null = null;
 
@@ -149,7 +146,7 @@ server.tool(
         if (item) workItemId = item.id;
       }
 
-      const embedding = await embedText(content);
+      const embedding = await embedTextWithQuota(userId, content, "EMBEDDING_MCP");
       const log = await prisma.logEntry.create({
         data: {
           userId,
@@ -200,17 +197,23 @@ server.tool(
   },
   async ({ logId, content, tags }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const existing = await prisma.logEntry.findFirst({ where: { id: logId, userId } });
       if (!existing) return { content: [{ type: "text", text: `Log #${logId} not found.` }], isError: true };
 
-      const embedding = content ? await embedText(content) : undefined;
+      let embedding: number[] | undefined;
+      if (content) {
+        const embedded = await embedTextWithQuota(userId, content, "EMBEDDING_MCP");
+        if (embedded.length > 0) {
+          embedding = embedded;
+        }
+      }
       const updated = await prisma.logEntry.update({
         where: { id: logId },
         data: {
           content: content ?? undefined,
           tags: tags ? tags.map((t) => t.toLowerCase()) : undefined,
-          embedding,
+          ...(embedding !== undefined ? { embedding } : {}),
         },
       });
 
@@ -219,7 +222,7 @@ server.tool(
         userId,
         repoId: updated.repoId,
         workItemId: updated.workItemId,
-        date: format(updated.date, "yyyy-MM-dd"),
+        date: formatUtcDate(updated.date),
         content: updated.content,
         tags: updated.tags,
       });
@@ -245,12 +248,12 @@ server.tool(
   },
   async ({ logId }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const existing = await prisma.logEntry.findFirst({ where: { id: logId, userId } });
       if (!existing) return { content: [{ type: "text", text: `Log #${logId} not found.` }], isError: true };
 
       await prisma.logEntry.delete({ where: { id: logId } });
-      await removeGraphNode("LogEntry", logId);
+      await removeGraphNode("LogEntry", logId, userId);
 
       return {
         content: [{ type: "text", text: `Successfully deleted log #${logId}.` }],
@@ -274,7 +277,7 @@ server.tool(
   },
   async ({ query, limit = 10 }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const [logs, notes, workItems, queryEmbedding] = await Promise.all([
         prisma.logEntry.findMany({
           where: { userId },
@@ -292,7 +295,7 @@ server.tool(
           take: 100,
           include: { repo: { select: { name: true } } },
         }),
-        embedText(query),
+        embedTextWithQuota(userId, query, "EMBEDDING_MCP"),
       ]);
 
       const hasEmbeddings = queryEmbedding.length > 0;
@@ -326,11 +329,31 @@ server.tool(
         score,
       }));
 
+      const workItemHits = (
+        hasEmbeddings
+          ? rankBySimilarity(queryEmbedding, workItems, (w) => w.embedding, Math.ceil(limit / 2))
+          : workItems
+              .filter((w) =>
+                `${w.title} ${w.description ?? ""} ${w.externalRef ?? ""}`
+                  .toLowerCase()
+                  .includes(query.toLowerCase())
+              )
+              .map((w) => ({ item: w, score: 1 }))
+      ).map(({ item: w, score }) => ({
+        type: "workItem",
+        id: w.id,
+        externalRef: w.externalRef,
+        title: w.title,
+        status: w.status,
+        repo: w.repo?.name,
+        score,
+      }));
+
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ logs: logHits, notes: noteHits }, null, 2),
+            text: JSON.stringify({ logs: logHits, notes: noteHits, workItems: workItemHits }, null, 2),
           },
         ],
       };
@@ -353,7 +376,7 @@ server.tool(
   },
   async ({ question, repoName }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       let repoId: string | undefined;
       if (repoName) {
         const repo = await prisma.repo.findFirst({
@@ -389,7 +412,7 @@ server.tool(
   },
   async ({ ticketRefOrTitle }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const item = await prisma.workItem.findFirst({
         where: {
           userId,
@@ -473,7 +496,7 @@ server.tool(
   },
   async ({ type, status, projectName, iterationPath, severity, limit = 20 }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const items = await prisma.workItem.findMany({
         where: {
           userId,
@@ -530,7 +553,7 @@ server.tool(
   {},
   async () => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const auth = await getAdoAuth(userId);
       if (!auth) {
         return {
@@ -566,34 +589,13 @@ server.tool(
   },
   async ({ projectName, repoId }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
-      const auth = await getAdoAuth(userId);
-      if (!auth) {
-        return {
-          content: [{ type: "text", text: "Azure DevOps credentials not configured. Set AZURE_DEVOPS_ORG / PAT in .env." }],
-          isError: true,
-        };
-      }
-      const prs = await fetchAdoPullRequests(auth, projectName || "", repoId);
+      const userId = await requireMcpUser();
+      const prs = await getAdoPullRequests(userId, projectName, repoId);
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify(
-              prs.map((p: AdoPullRequest) => ({
-                id: p.pullRequestId,
-                title: p.title,
-                status: p.status,
-                author: p.createdBy?.displayName,
-                sourceBranch: p.sourceRefName?.replace("refs/heads/", ""),
-                targetBranch: p.targetRefName?.replace("refs/heads/", ""),
-                repo: p.repository?.name,
-                url: p.url,
-                date: p.creationDate,
-              })),
-              null,
-              2
-            ),
+            text: JSON.stringify(prs, null, 2),
           },
         ],
       };
@@ -613,7 +615,7 @@ server.tool(
   {},
   async () => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const standup = await buildStandupExport(userId);
       return {
         content: [
@@ -639,7 +641,7 @@ server.tool(
   {},
   async () => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const repos = await prisma.repo.findMany({
         where: { userId },
         include: {
@@ -690,7 +692,7 @@ server.tool(
   },
   async ({ title, content, repoName, tags = [] }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       let repoId: string | undefined;
       if (repoName) {
         const repo = await prisma.repo.findFirst({
@@ -726,7 +728,7 @@ server.tool(
   },
   async ({ repoName }) => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       let repoId: string | undefined;
       if (repoName) {
         const repo = await prisma.repo.findFirst({
@@ -771,7 +773,7 @@ server.tool(
   {},
   async () => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const graph = await fetchGraph(userId);
       return {
         content: [
@@ -797,7 +799,7 @@ server.tool(
   {},
   async () => {
     try {
-      const userId = await getOrCreateDefaultUser();
+      const userId = await requireMcpUser();
       const stats = await getDashboardStats(userId);
       return {
         content: [

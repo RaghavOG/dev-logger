@@ -161,7 +161,7 @@ export async function fetchAdoPullRequests(
 ): Promise<AdoPullRequest[]> {
   try {
     const path = repoId
-      ? `/${encodeURIComponent(project)}/_apis/git/repositories/${repoId}/pullrequests?api-version=${ADO_API_VERSION}&searchCriteria.status=all&$top=20`
+      ? `/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repoId)}/pullrequests?api-version=${ADO_API_VERSION}&searchCriteria.status=all&$top=20`
       : `/${encodeURIComponent(project)}/_apis/git/pullrequests?api-version=${ADO_API_VERSION}&searchCriteria.status=all&$top=20`;
     const res = await adoFetch<{ value?: AdoPullRequest[] }>(auth, path);
     return res.value ?? [];

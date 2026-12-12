@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { embedTextWithUsage } from "@/lib/ai/client";
 import { calculateLlmCost, usdToInr } from "@/lib/llm-pricing";
-import { startOfMonth, endOfMonth, addMonths, format } from "date-fns";
+import { NotFoundError } from "@/server/auth-helpers";
 
 export class QuotaExceededError extends Error {
   public currentSpend: number;
@@ -33,18 +34,53 @@ export interface UserUsageSummary {
   resetDate: string;
 }
 
+function daysInUtcMonth(year: number, monthZeroIndexed: number): number {
+  return new Date(Date.UTC(year, monthZeroIndexed + 1, 0)).getUTCDate();
+}
+
 /**
- * Returns the start date of the user's current billing cycle.
+ * Returns the start and end dates of the user's current billing cycle in UTC,
+ * respecting their configured quotaResetDay (1..31, clamped to month length).
  */
-function getCycleRange(resetDay: number = 1) {
-  const now = new Date();
-  const start = startOfMonth(now);
-  const end = endOfMonth(now);
-  const nextReset = addMonths(start, 1);
+export function getCycleRange(resetDay: number = 1, now: Date = new Date()) {
+  const safeResetDay = Math.max(1, Math.min(31, Math.floor(resetDay || 1)));
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const currentDay = now.getUTCDate();
+
+  const daysCurrent = daysInUtcMonth(year, month);
+  const clampedCurrent = Math.min(safeResetDay, daysCurrent);
+
+  let start: Date;
+  let nextReset: Date;
+
+  if (currentDay >= clampedCurrent) {
+    start = new Date(Date.UTC(year, month, clampedCurrent, 0, 0, 0, 0));
+    const nextMonthDays = daysInUtcMonth(year, month + 1);
+    nextReset = new Date(
+      Date.UTC(year, month + 1, Math.min(safeResetDay, nextMonthDays), 0, 0, 0, 0)
+    );
+  } else {
+    const prevMonthDays = daysInUtcMonth(year, month - 1);
+    start = new Date(
+      Date.UTC(year, month - 1, Math.min(safeResetDay, prevMonthDays), 0, 0, 0, 0)
+    );
+    nextReset = new Date(Date.UTC(year, month, clampedCurrent, 0, 0, 0, 0));
+  }
+
+  const end = new Date(nextReset.getTime() - 1);
+  const resetDateStr = nextReset.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
   return {
     start,
     end,
-    resetDateStr: format(nextReset, "MMM 1, yyyy"),
+    nextReset,
+    resetDateStr,
   };
 }
 
@@ -65,7 +101,7 @@ export async function getUserUsageSummary(userId: string): Promise<UserUsageSumm
   });
 
   if (!user) {
-    throw new Error("User not found");
+    throw new NotFoundError("User not found");
   }
 
   const { start, resetDateStr } = getCycleRange(user.quotaResetDay);
@@ -210,4 +246,39 @@ export async function recordLlmUsage(
     console.error("[quota-service] Failed to record LLM usage:", err);
     return null;
   }
+}
+
+/**
+ * Generate an embedding while enforcing user quota and recording token/cost usage.
+ * In non-strict mode (default for ingestion), quota exceeded returns [] instead of failing CRUD.
+ */
+export async function embedTextWithQuota(
+  userId: string,
+  text: string,
+  endpoint: string = "EMBEDDING",
+  options: { modelId?: string; strict?: boolean } = {}
+): Promise<number[]> {
+  try {
+    await assertUserWithinQuota(userId);
+  } catch (err) {
+    if (options.strict) throw err;
+    return [];
+  }
+
+  const start = Date.now();
+  const result = await embedTextWithUsage(text, { modelId: options.modelId });
+  const latencyMs = Date.now() - start;
+
+  if (result.embedding.length > 0) {
+    await recordLlmUsage(userId, {
+      model: result.model,
+      endpoint,
+      promptTokens: result.promptTokens,
+      totalTokens: result.totalTokens,
+      latencyMs,
+      status: "SUCCESS",
+    });
+  }
+
+  return result.embedding;
 }

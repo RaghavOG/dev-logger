@@ -1,4 +1,5 @@
 import { format, subDays } from "date-fns";
+import { formatUtcDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export interface DashboardStats {
@@ -81,11 +82,11 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
     recentLogs: recentLogs.map((l) => ({
       id: l.id,
       content: l.content.slice(0, 120),
-      date: format(l.date, "yyyy-MM-dd"),
+      date: formatUtcDate(l.date),
       repoName: l.repo?.name ?? null,
     })),
     activityByDay: dailyCounts.map((d) => ({
-      date: format(d.date, "yyyy-MM-dd"),
+      date: formatUtcDate(d.date),
       count: Number(d.count),
     })),
     topRepos: repoCounts

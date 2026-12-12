@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { api } from "@/lib/api-client";
+import { copyToClipboard } from "@/lib/clipboard";
 import { useToast } from "@/components/toast-provider";
 import type { AppraisalPacket } from "@/server/services/appraisal.service";
 
@@ -32,9 +33,13 @@ export function AppraisalView() {
     fetchPacket();
   }, [fetchPacket]);
 
-  const copyMarkdown = () => {
+  const copyMarkdown = async () => {
     if (!packet) return;
-    navigator.clipboard.writeText(packet.markdown);
+    const ok = await copyToClipboard(packet.markdown);
+    if (!ok) {
+      showToast("Failed to copy to clipboard", "error");
+      return;
+    }
     setCopied(true);
     showToast("Appraisal review packet copied as Markdown!", "success");
     setTimeout(() => setCopied(false), 2000);

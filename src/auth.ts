@@ -34,37 +34,42 @@ if (env.AUTH_MICROSOFT_ENTRA_ID_ID && env.AUTH_MICROSOFT_ENTRA_ID_SECRET) {
   );
 }
 
-// Developer credentials provider — always available for instant 1-click developer & ADO simulation
-providers.push(
-  Credentials({
-    id: "credentials",
-    name: "Developer",
-    credentials: {},
-    async authorize() {
-      const devUser = await prisma.user.upsert({
-        where: { email: "dev@localhost" },
-        update: {
-          role: "SUPER_ADMIN",
-          monthlyBudgetUsd: 25.0,
-          tokenQuotaMonthly: 1000000,
-        },
-        create: {
-          email: "dev@localhost",
-          name: "Local Developer",
-          role: "SUPER_ADMIN",
-          monthlyBudgetUsd: 25.0,
-          tokenQuotaMonthly: 1000000,
-        },
-      });
-      return {
-        id: devUser.id,
-        name: devUser.name,
-        email: devUser.email,
-        role: devUser.role as "USER" | "ADMIN" | "SUPER_ADMIN",
-      };
-    },
-  })
-);
+export const isDevCredentialsEnabled =
+  process.env.NODE_ENV !== "production" || env.ENABLE_DEV_AUTH === "true";
+
+// Developer credentials provider — strictly gated to non-production or explicit ENABLE_DEV_AUTH=true
+if (isDevCredentialsEnabled) {
+  providers.push(
+    Credentials({
+      id: "credentials",
+      name: "Developer",
+      credentials: {},
+      async authorize() {
+        const devUser = await prisma.user.upsert({
+          where: { email: "dev@localhost" },
+          update: {
+            role: "SUPER_ADMIN",
+            monthlyBudgetUsd: 25.0,
+            tokenQuotaMonthly: 1000000,
+          },
+          create: {
+            email: "dev@localhost",
+            name: "Local Developer",
+            role: "SUPER_ADMIN",
+            monthlyBudgetUsd: 25.0,
+            tokenQuotaMonthly: 1000000,
+          },
+        });
+        return {
+          id: devUser.id,
+          name: devUser.name,
+          email: devUser.email,
+          role: devUser.role as "USER" | "ADMIN" | "SUPER_ADMIN",
+        };
+      },
+    })
+  );
+}
 
 export const availableProviders = providers.map((p) =>
   typeof p === "function" ? p().id : p.id

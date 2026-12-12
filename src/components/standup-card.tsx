@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { copyToClipboard } from "@/lib/clipboard";
 import { useToast } from "@/components/toast-provider";
 import type { StandupDto } from "@/types/api";
 
@@ -9,11 +10,15 @@ export function StandupCard() {
   const { showToast } = useToast();
   const [standup, setStandup] = useState<StandupDto | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       setStandup(await api<StandupDto>("/api/standup"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load standup");
     } finally {
       setLoading(false);
     }
@@ -25,11 +30,15 @@ export function StandupCard() {
 
   const copyPlain = async () => {
     if (!standup) return;
-    await navigator.clipboard.writeText(standup.plain);
-    showToast("Standup copied to clipboard", "success");
+    const ok = await copyToClipboard(standup.plain);
+    showToast(
+      ok ? "Standup copied to clipboard" : "Failed to copy to clipboard",
+      ok ? "success" : "error"
+    );
   };
 
   if (loading) return <div className="skeleton h-48 rounded-xl" />;
+  if (error) return <p className="text-xs text-red-400">{error}</p>;
 
   return (
     <section className="card p-5">

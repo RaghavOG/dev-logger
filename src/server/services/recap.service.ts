@@ -1,4 +1,5 @@
 import { format, startOfWeek, subDays } from "date-fns";
+import { formatUtcDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { computeStreak } from "@/lib/engagement";
 
@@ -56,7 +57,7 @@ export async function getWeeklyRecap(userId: string): Promise<WeeklyRecap> {
       }),
     ]);
 
-  const dateStrings = distinctDates.map((d) => format(d.date, "yyyy-MM-dd"));
+  const dateStrings = distinctDates.map((d) => formatUtcDate(d.date));
   const streak = computeStreak(dateStrings);
 
   const projectCounts = new Map<string, number>();

@@ -174,9 +174,13 @@ export function AskView() {
   const deleteConv = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm("Delete this conversation?")) return;
-    await api(`/api/conversations/${id}`, { method: "DELETE" });
-    if (activeId === id) startNewChat();
-    refreshList();
+    try {
+      await api(`/api/conversations/${id}`, { method: "DELETE" });
+      if (activeId === id) startNewChat();
+      refreshList();
+    } catch (err) {
+      console.error("[ask] failed to delete conversation:", err);
+    }
   };
 
   const onModelChange = (id: string) => {

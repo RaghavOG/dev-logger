@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { api } from "@/lib/api-client";
+import { copyToClipboard } from "@/lib/clipboard";
 import type { ApiKeyDto } from "@/server/services/api-key.service";
 
 export function ApiKeysManager() {
@@ -74,8 +75,12 @@ export function ApiKeysManager() {
     }
   };
 
-  const copyKey = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const copyKey = async (text: string) => {
+    const ok = await copyToClipboard(text);
+    if (!ok) {
+      setError("Failed to copy API key to clipboard");
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

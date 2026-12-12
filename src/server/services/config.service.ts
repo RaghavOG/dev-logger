@@ -4,6 +4,8 @@ import {
   getDefaultProvider,
   isEmbeddingConfigured,
   isLlmConfigured,
+  resolveChatModel,
+  resolveEmbeddingModel,
 } from "@/lib/ai/models";
 import { env, isNeo4jConfigured } from "@/lib/env";
 
@@ -23,8 +25,8 @@ export function listAvailableModels(): ModelsResponse {
   return {
     chat: chat.map(({ id, label, model }) => ({ id, label, model })),
     embedding: embedding.map(({ id, label, model }) => ({ id, label, model })),
-    defaultChatModelId: chat[0]?.id ?? null,
-    defaultEmbeddingModelId: embedding[0]?.id ?? null,
+    defaultChatModelId: resolveChatModel()?.id ?? chat[0]?.id ?? null,
+    defaultEmbeddingModelId: resolveEmbeddingModel()?.id ?? embedding[0]?.id ?? null,
     providerConfigured: provider !== null,
   };
 }

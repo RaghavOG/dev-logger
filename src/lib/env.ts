@@ -15,6 +15,7 @@ const envSchema = z.object({
   DATABASE_URL: optionalString,
 
   AUTH_SECRET: optionalString,
+  ENABLE_DEV_AUTH: z.enum(["true", "false"]).optional(),
   AUTH_GITHUB_ID: optionalString,
   AUTH_GITHUB_SECRET: optionalString,
   AUTH_MICROSOFT_ENTRA_ID_ID: optionalString,

@@ -155,8 +155,12 @@ export function DailyLog({ userName }: { userName?: string }) {
                 log={log}
                 onUpdated={refresh}
                 onDelete={async () => {
-                  await api(`/api/logs/${log.id}`, { method: "DELETE" });
-                  refresh();
+                  try {
+                    await api(`/api/logs/${log.id}`, { method: "DELETE" });
+                    refresh();
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Failed to delete log");
+                  }
                 }}
               />
             ))}
@@ -188,8 +192,12 @@ export function DailyLog({ userName }: { userName?: string }) {
                       log={log}
                       onUpdated={refresh}
                       onDelete={async () => {
-                        await api(`/api/logs/${log.id}`, { method: "DELETE" });
-                        refresh();
+                        try {
+                          await api(`/api/logs/${log.id}`, { method: "DELETE" });
+                          refresh();
+                        } catch (e) {
+                          setError(e instanceof Error ? e.message : "Failed to delete log");
+                        }
                       }}
                     />
                   ))}
@@ -214,6 +222,7 @@ function LogCard({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(log.content);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const save = async () => {
     if (!draft.trim() || draft === log.content) {
@@ -221,6 +230,7 @@ function LogCard({
       return;
     }
     setSaving(true);
+    setSaveError(null);
     try {
       await api(`/api/logs/${log.id}`, {
         method: "PATCH",
@@ -228,6 +238,8 @@ function LogCard({
       });
       setEditing(false);
       onUpdated();
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Failed to update log");
     } finally {
       setSaving(false);
     }

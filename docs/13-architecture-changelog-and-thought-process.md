@@ -219,3 +219,49 @@ graph TD
 * **Why Built This Way**:
   - DevLogger's Zod environment parser and provider modules are decoupled by design. By documenting how feature flags and serverless connection pooling work together, teams can deploy to Vercel within minutes with zero code modifications.
 
+---
+
+## 8. Playwright E2E & Security Regression Test Suite
+
+* **Context**: Added an end-to-end Playwright test suite covering authentication, API validation/error handling, XSS prevention, navigation targets, timezone accuracy, and UI race conditions.
+* **What Was Built**:
+  1. **Playwright Configuration (`playwright.config.ts`) & NPM Script (`package.json`)**:
+     - Configured `@playwright/test` (`npm run test:e2e`) targeting `http://localhost:3000` with Chromium.
+  2. **Auth Helpers (`tests/e2e/helpers/auth.ts`)**:
+     - Added `signInAsDev`, `createTempApiKey`, and `deleteTempApiKey` helpers.
+  3. **API & Security Regression Tests (`tests/e2e/api-security.spec.ts`)**:
+     - Tests forged session cookie rejection, unauthenticated 401s, malformed JSON 400s, invalid pagination/enum/date query validation, 404s on missing resources, `javascript:` URL rejection, and `FULL` year appraisal date ranges.
+  4. **UI & Functional Regression Tests (`tests/e2e/ui-bugs.spec.ts`)**:
+     - Tests `/api-docs` Postman collection download link, `/dashboard` navigation links to `/today`, `javascript:` anchor prevention on `/repos/[id]`, Knowledge Graph tooltip XSS escaping, `/standup` unhandled promise rejection resilience, `SearchPanel` out-of-order response handling, and `ActivityHeatmap` negative-UTC-offset date formatting.
+* **Why Built This Way**:
+  - Using Playwright's browser context, route interception, and APIRequestContext allows testing both server-side REST contracts and client-side browser behavior (timezone, XSS execution, async race conditions) in a single suite.
+
+---
+
+## 9. Production Readiness, Security Hardening & Comprehensive Test Suite
+
+* **Context**: Hardened DevLogger for production deployment across authentication, RBAC, multi-tenant isolation (IDOR), billing/quota accuracy, UTC date handling, Azure DevOps sync concurrency, MCP authentication, frontend XSS/async resilience, and automated testing.
+* **What Was Built**:
+  1. **Auth & Edge RBAC (`src/auth.ts`, `src/app/signin/page.tsx`, `src/middleware.ts`, `src/lib/env.ts`)**:
+     - Gated the passwordless `SUPER_ADMIN` Credentials provider behind `NODE_ENV !== "production" || ENABLE_DEV_AUTH === "true"`.
+     - Upgraded `src/middleware.ts` to verify NextAuth JWTs via `getToken` and enforce `/admin` role checks (`ADMIN` / `SUPER_ADMIN`) at the edge.
+  2. **Multi-Tenant IDOR & RBAC Enforcement (`src/server/ownership.ts`, `src/server/services/*.ts`, `src/server/api-utils.ts`)**:
+     - Verified `repoId` and `workItemId` ownership in `log`, `note`, `work-item`, and `conversation` services before linking.
+     - Scoped `removeGraphNode` by `userId` and checked `deleteMany` counts before deleting Neo4j nodes; added stale-edge cleanup in `graph.service.ts`.
+     - Hardened `updateUserQuotaAndRole` in `admin.service.ts` so `ADMIN` cannot modify `ADMIN`/`SUPER_ADMIN` accounts or promote users, returning `403 ForbiddenError` / `404 NotFoundError`.
+     - Added uniform `SyntaxError` (400), `NotFoundError` (404), and Prisma `P2025`/`P2002` handling in `withErrorHandling`, plus Zod query validation across REST routes.
+  3. **Billing Cycles, UTC Dates, Embeddings & Sync (`src/server/services/quota.service.ts`, `src/lib/date.ts`, `src/server/services/appraisal.service.ts`, `src/server/services/sync/*`, `src/mcp/index.ts`)**:
+     - Implemented UTC-aware `getCycleRange(resetDay)` and filtered admin spend/usage aggregations by active billing cycle and `status: "SUCCESS"`.
+     - Standardized UTC `@db.Date` formatting via `formatUtcDate` and fixed `FULL` year appraisal bounds in UTC.
+     - Added `embedTextWithQuota` so embeddings enforce quotas, record LLM usage, and never overwrite existing vectors with `[]` on transient failures.
+     - Fixed ADO WIQL sync race conditions with sequential execution and atomic `prisma.workItem.upsert`, fixed ADO PR project/repo URL encoding, and required valid `DEVLOGGER_API_KEY` in `src/mcp/index.ts`.
+  4. **Frontend Security, Resilience & Production Headers (`next.config.ts`, `src/lib/url.ts`, `src/lib/clipboard.ts`, `src/components/*`)**:
+     - Added `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers in `next.config.ts`.
+     - Escaped Knowledge Graph tooltips (`graph-view.tsx`), restricted external links to `http:`/`https:` (`safeHttpUrl`), fixed Postman collection download (`public/devlogger.postman_collection.json`) and `/today` links, guarded clipboard & API promises, and fixed `MentionAutocomplete` / `SearchPanel` race conditions.
+  5. **Automated Test Suite (`tests/*.test.ts`, `npm test`)**:
+     - Added unit & integration tests using Node's native test runner + `tsx` covering security helpers, RBAC, quota cycles, UTC date/appraisal ranges, AI client caching, and API error handling.
+* **Why Built This Way**:
+  - Centralizing ownership checks (`ownership.ts`), URL sanitization (`url.ts`), UTC date formatting (`date.ts`), and quota-tracked embeddings (`embedTextWithQuota`) eliminates duplicated logic while ensuring consistent security and billing guarantees across REST APIs, background syncs, and MCP tools.
+
+
+

@@ -1,11 +1,19 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { isSafeHttpUrl } from "@/lib/url";
 import { removeGraphNode, syncRepo } from "@/server/services/graph.service";
 
 export const createRepoSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).optional(),
-  url: z.string().trim().url().optional().or(z.literal("")),
+  url: z
+    .string()
+    .trim()
+    .refine((val) => val === "" || isSafeHttpUrl(val), {
+      message: "URL must start with http:// or https://",
+    })
+    .optional()
+    .or(z.literal("")),
 });
 
 export async function listRepos(userId: string) {
@@ -39,7 +47,9 @@ export async function createRepo(
   return repo;
 }
 
-export async function deleteRepo(userId: string, repoId: string) {
-  await prisma.repo.deleteMany({ where: { id: repoId, userId } });
-  await removeGraphNode("Repo", repoId);
+export async function deleteRepo(userId: string, repoId: string): Promise<boolean> {
+  const deleted = await prisma.repo.deleteMany({ where: { id: repoId, userId } });
+  if (deleted.count === 0) return false;
+  await removeGraphNode("Repo", repoId, userId);
+  return true;
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { assertRepoOwnedByUser } from "@/server/ownership";
 import { removeGraphNode, syncWorkItem } from "@/server/services/graph.service";
 
 export const createWorkItemSchema = z.object({
@@ -32,6 +33,8 @@ export async function createWorkItem(
   userId: string,
   input: z.infer<typeof createWorkItemSchema>
 ) {
+  await assertRepoOwnedByUser(userId, input.repoId);
+
   const item = await prisma.workItem.create({
     data: {
       userId,
@@ -61,6 +64,8 @@ export async function updateWorkItem(
   const existing = await prisma.workItem.findFirst({ where: { id, userId } });
   if (!existing) return null;
 
+  await assertRepoOwnedByUser(userId, input.repoId);
+
   const item = await prisma.workItem.update({
     where: { id },
     data: {
@@ -84,7 +89,9 @@ export async function updateWorkItem(
   return item;
 }
 
-export async function deleteWorkItem(userId: string, id: string) {
-  await prisma.workItem.deleteMany({ where: { id, userId } });
-  await removeGraphNode("WorkItem", id);
+export async function deleteWorkItem(userId: string, id: string): Promise<boolean> {
+  const deleted = await prisma.workItem.deleteMany({ where: { id, userId } });
+  if (deleted.count === 0) return false;
+  await removeGraphNode("WorkItem", id, userId);
+  return true;
 }

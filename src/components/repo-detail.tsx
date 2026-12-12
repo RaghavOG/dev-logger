@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { api } from "@/lib/api-client";
+import { safeHttpUrl } from "@/lib/url";
 import type {
   LogDto,
   NoteDto,
@@ -81,11 +82,11 @@ export function RepoDetail({ repoId }: { repoId: string }) {
           {repo.description && (
             <p className="mt-1 text-sm text-muted">{repo.description}</p>
           )}
-          {repo.url && (
+          {safeHttpUrl(repo.url) && (
             <a
-              href={repo.url}
+              href={safeHttpUrl(repo.url)!}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="mt-1 inline-block text-xs text-accent hover:underline"
             >
               {repo.url}
@@ -96,8 +97,12 @@ export function RepoDetail({ repoId }: { repoId: string }) {
           onClick={async () => {
             if (!confirm(`Delete repo "${repo.name}"? Logs and notes keep existing but lose the repo link.`))
               return;
-            await api(`/api/repos/${repoId}`, { method: "DELETE" });
-            router.push("/repos");
+            try {
+              await api(`/api/repos/${repoId}`, { method: "DELETE" });
+              router.push("/repos");
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Failed to delete repo");
+            }
           }}
           className="btn-ghost text-red-400 hover:border-red-400"
         >
@@ -179,10 +184,12 @@ function RepoWorkItems({
   const [type, setType] = useState<WorkItemType>("TASK");
   const [externalRef, setExternalRef] = useState("");
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const create = async () => {
     if (!title.trim()) return;
     setBusy(true);
+    setActionError(null);
     try {
       await api("/api/work-items", {
         method: "POST",
@@ -196,18 +203,26 @@ function RepoWorkItems({
       setTitle("");
       setExternalRef("");
       onChanged();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Failed to create work item");
     } finally {
       setBusy(false);
     }
   };
 
   const setStatus = async (id: string, status: WorkItemStatus) => {
-    await api(`/api/work-items/${id}`, { method: "PATCH", body: { status } });
-    onChanged();
+    setActionError(null);
+    try {
+      await api(`/api/work-items/${id}`, { method: "PATCH", body: { status } });
+      onChanged();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Failed to update status");
+    }
   };
 
   return (
     <div className="flex flex-col gap-4">
+      {actionError && <p className="text-xs text-red-400">{actionError}</p>}
       <div className="card flex flex-wrap items-center gap-3 p-4">
         <select
           value={type}
@@ -269,11 +284,11 @@ function RepoWorkItems({
                   {item.description}
                 </p>
               )}
-              {item.url && (
+              {safeHttpUrl(item.url) && (
                 <a
-                  href={item.url}
+                  href={safeHttpUrl(item.url)!}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="mt-1 inline-block text-xs text-accent hover:underline"
                 >
                   Open in Azure DevOps
@@ -294,8 +309,13 @@ function RepoWorkItems({
             </select>
             <button
               onClick={async () => {
-                await api(`/api/work-items/${item.id}`, { method: "DELETE" });
-                onChanged();
+                setActionError(null);
+                try {
+                  await api(`/api/work-items/${item.id}`, { method: "DELETE" });
+                  onChanged();
+                } catch (e) {
+                  setActionError(e instanceof Error ? e.message : "Failed to delete work item");
+                }
               }}
               className="text-xs text-muted hover:text-red-400"
             >
@@ -321,11 +341,13 @@ function RepoNotes({
   const [content, setContent] = useState("");
   const [tags, setTags] = useState("");
   const [busy, setBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const create = async () => {
     if (!title.trim() || !content.trim()) return;
     setBusy(true);
+    setNoteError(null);
     try {
       await api("/api/notes", {
         method: "POST",
@@ -343,6 +365,8 @@ function RepoNotes({
       setContent("");
       setTags("");
       onChanged();
+    } catch (e) {
+      setNoteError(e instanceof Error ? e.message : "Failed to save note");
     } finally {
       setBusy(false);
     }
@@ -350,6 +374,7 @@ function RepoNotes({
 
   return (
     <div className="flex flex-col gap-4">
+      {noteError && <p className="text-xs text-red-400">{noteError}</p>}
       <div className="card p-4">
         <input
           value={title}
@@ -396,8 +421,13 @@ function RepoNotes({
             </button>
             <button
               onClick={async () => {
-                await api(`/api/notes/${note.id}`, { method: "DELETE" });
-                onChanged();
+                setNoteError(null);
+                try {
+                  await api(`/api/notes/${note.id}`, { method: "DELETE" });
+                  onChanged();
+                } catch (e) {
+                  setNoteError(e instanceof Error ? e.message : "Failed to delete note");
+                }
               }}
               className="text-xs text-muted hover:text-red-400"
             >

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { api } from "@/lib/api-client";
+import { copyToClipboard } from "@/lib/clipboard";
 import { useToast } from "@/components/toast-provider";
 import type { StandupDto } from "@/types/api";
 
@@ -16,10 +17,12 @@ export function StandupView() {
     setLoading(true);
     try {
       setStandup(await api<StandupDto>("/api/standup"));
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Failed to load standup", "error");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     load();
@@ -27,7 +30,11 @@ export function StandupView() {
 
   const copyPlain = async () => {
     if (!standup) return;
-    await navigator.clipboard.writeText(standup.plain);
+    const ok = await copyToClipboard(standup.plain);
+    if (!ok) {
+      showToast("Failed to copy to clipboard", "error");
+      return;
+    }
     setCopiedType("plain");
     showToast("Plain text standup copied to clipboard!", "success");
     setTimeout(() => setCopiedType(null), 2000);
@@ -35,7 +42,11 @@ export function StandupView() {
 
   const copyMarkdown = async () => {
     if (!standup) return;
-    await navigator.clipboard.writeText(standup.markdown);
+    const ok = await copyToClipboard(standup.markdown);
+    if (!ok) {
+      showToast("Failed to copy to clipboard", "error");
+      return;
+    }
     setCopiedType("markdown");
     showToast("Markdown standup copied to clipboard!", "success");
     setTimeout(() => setCopiedType(null), 2000);

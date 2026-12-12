@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth, availableProviders, isMicrosoftConfigured, isGithubConfigured, signIn } from "@/auth";
+import { auth, isDevCredentialsEnabled, isMicrosoftConfigured, isGithubConfigured, signIn } from "@/auth";
 import { env } from "@/lib/env";
 
 export const metadata = {
@@ -50,21 +50,23 @@ export default async function SignInPage() {
 
         {/* Auth Buttons */}
         <div className="flex flex-col gap-3">
-          {/* Developer 1-Click Fast Login */}
-          <form
-            action={async () => {
-              "use server";
-              await signIn("credentials", { redirectTo: "/today" });
-            }}
-          >
-            <button
-              type="submit"
-              className="btn-primary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2 shadow-md hover:scale-[1.01] transition-transform"
+          {/* Developer 1-Click Fast Login (non-production or ENABLE_DEV_AUTH=true only) */}
+          {isDevCredentialsEnabled && (
+            <form
+              action={async () => {
+                "use server";
+                await signIn("credentials", { redirectTo: "/today" });
+              }}
             >
-              <span>⚡</span>
-              <span>Continue as Developer (Super Admin &amp; ADO Access)</span>
-            </button>
-          </form>
+              <button
+                type="submit"
+                className="btn-primary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2 shadow-md hover:scale-[1.01] transition-transform"
+              >
+                <span>⚡</span>
+                <span>Continue as Developer (Super Admin &amp; ADO Access)</span>
+              </button>
+            </form>
+          )}
 
           {/* Microsoft Entra ID (Azure AD / Azure DevOps SSO) */}
           {isMicrosoftConfigured ? (
