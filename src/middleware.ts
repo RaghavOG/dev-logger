@@ -10,6 +10,7 @@ const PROTECTED_PREFIXES = [
   "/stats",
   "/graph",
   "/ask",
+  "/refine",
   "/search",
   "/work",
   "/repos",

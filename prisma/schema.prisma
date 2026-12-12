@@ -104,14 +104,18 @@ model Repo {
   url         String?
   source      ItemSource @default(MANUAL)
   // Stable id in the source system (GitHub repo id / ADO repository id)
-  externalId  String?
-  createdAt   DateTime   @default(now())
+  externalId   String?
+  syncCursor   String?
+  lastSyncedAt DateTime?
+  createdAt    DateTime   @default(now())
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   workItems     WorkItem[]
   logs          LogEntry[]
   notes         Note[]
   conversations Conversation[]
+  syncedFiles   SyncedFile[]
+  documents     RepoDocument[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -122,8 +126,10 @@ model Conversation {
   userId      String
   title       String   @default("New chat")
   repoId      String?
-  chatModelId String?
-  createdAt   DateTime @default(now())
+  chatModelId    String?
+  summary        String?
+  compactedCount Int      @default(0)
+  createdAt      DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -168,6 +174,7 @@ model WorkItem {
   // External reference, e.g. ADO work item id or GitHub issue number
   externalRef String?
   embedding   Float[]        @default([])
+  contentHash String?
   // Azure DevOps metadata (null for manual / GitHub items)
   projectName        String?
   adoState           String?
@@ -247,6 +254,41 @@ model ApiKey {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model SyncedFile {
+  id            String   @id @default(cuid())
+  repoId        String
+  path          String
+  contentHash   String
+  language      String?
+  lastCommitSha String?
+  updatedAt     DateTime @updatedAt
+
+  repo Repo @relation(fields: [repoId], references: [id], onDelete: Cascade)
+
+  @@unique([repoId, path])
+  @@index([repoId])
+}
+
+enum RepoDocKind {
+  WIKI
+  FLOW
+}
+
+model RepoDocument {
+  id           String      @id @default(cuid())
+  repoId       String
+  kind         RepoDocKind
+  title        String
+  content      String
+  publishedUrl String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  repo Repo @relation(fields: [repoId], references: [id], onDelete: Cascade)
+
+  @@index([repoId, kind])
 }
 
 // ---------- LLM Costing, Quota & Admin Models ----------

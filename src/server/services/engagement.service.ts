@@ -20,11 +20,12 @@ export async function getEngagementStats(userId: string): Promise<EngagementStat
   const today = formatUtcDate(new Date());
 
   const [distinctDates, todayCount, totalLogs, weekLogs] = await Promise.all([
-    prisma.$queryRaw<Array<{ date: Date }>>`
-      SELECT DISTINCT date FROM "LogEntry"
-      WHERE "userId" = ${userId}
-      ORDER BY date DESC
-    `,
+    prisma.logEntry.findMany({
+      where: { userId },
+      distinct: ["date"],
+      select: { date: true },
+      orderBy: { date: "desc" },
+    }),
     prisma.logEntry.count({
       where: { userId, date: new Date(today) },
     }),

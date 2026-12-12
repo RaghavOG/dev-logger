@@ -3,7 +3,21 @@ import { PrismaClient } from "@/generated/prisma/client";
 import { env } from "@/lib/env";
 
 const createClient = () => {
-  const adapter = new PrismaPg({ connectionString: env.DATABASE_URL ?? "" });
+  const connectionString = env.DATABASE_URL ?? "";
+  let schema: string | undefined;
+  try {
+    schema = new URL(connectionString).searchParams.get("schema") || undefined;
+  } catch {
+    schema = undefined;
+  }
+
+  const safeSchema =
+    schema && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schema) ? schema : undefined;
+
+  const adapter = new PrismaPg(
+    { connectionString },
+    safeSchema ? { schema: safeSchema } : undefined
+  );
   return new PrismaClient({ adapter });
 };
 

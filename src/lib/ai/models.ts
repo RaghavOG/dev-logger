@@ -132,6 +132,77 @@ export function resolveEmbeddingModel(modelId?: string): ModelProfile | null {
   return models[0];
 }
 
+/**
+ * Ordered LLM fallback chain for chat completions:
+ * Primary resolved profile -> LiteLLM/Gateway -> Groq -> Gemini -> local Ollama.
+ */
+export function getChatFallbackChain(preferredModelId?: string): ModelProfile[] {
+  const chain: ModelProfile[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (profile: ModelProfile | null) => {
+    if (!profile) return;
+    const sig = `${profile.baseUrl ?? "default"}::${profile.model}`;
+    if (seen.has(sig)) return;
+    seen.add(sig);
+    chain.push(profile);
+  };
+
+  pushUnique(resolveChatModel(preferredModelId));
+
+  for (const p of getChatModels()) {
+    pushUnique(p);
+  }
+
+  const gatewayKey = env.LITELLM_API_KEY ?? env.LLM_API_KEY;
+  const gatewayUrl = env.LITELLM_BASE_URL ?? env.LLM_BASE_URL;
+  if (gatewayKey && gatewayUrl) {
+    pushUnique({
+      id: "gateway-fallback",
+      label: "AI Gateway Fallback",
+      model: env.LLM_MODEL_MEDIUM ?? env.OPENAI_CHAT_MODEL ?? "gpt-4o-mini",
+      kind: "chat",
+      baseUrl: gatewayUrl,
+      apiKey: gatewayKey,
+    });
+  }
+
+  if (env.GROQ_API_KEY) {
+    pushUnique({
+      id: "groq-fallback",
+      label: "Groq Fallback",
+      model: "llama-3.3-70b-versatile",
+      kind: "chat",
+      baseUrl: "https://api.groq.com/openai/v1",
+      apiKey: env.GROQ_API_KEY,
+    });
+  }
+
+  if (env.GEMINI_API_KEY) {
+    pushUnique({
+      id: "gemini-fallback",
+      label: "Gemini Fallback",
+      model: "gemini-2.5-flash",
+      kind: "chat",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+      apiKey: env.GEMINI_API_KEY,
+    });
+  }
+
+  if (env.OLLAMA_BASE_URL) {
+    pushUnique({
+      id: "ollama-fallback",
+      label: "Local Ollama",
+      model: env.OLLAMA_MODEL ?? "llama3.1",
+      kind: "chat",
+      baseUrl: env.OLLAMA_BASE_URL,
+      apiKey: "ollama",
+    });
+  }
+
+  return chain;
+}
+
 export function isLlmConfigured(): boolean {
   return getDefaultProvider() !== null && getChatModels().length > 0;
 }

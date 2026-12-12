@@ -34,7 +34,7 @@
 
 ## How
 
-**Token reuse (D5):** The same OAuth token from sign-in drives import — no separate PAT setup unless ADO OAuth is unavailable, in which case `AZURE_DEVOPS_PAT` is a fallback (ai-cortex pattern).
+**Token reuse (D5):** The same OAuth token from sign-in drives import — no separate PAT setup unless ADO OAuth is unavailable, in which case `AZURE_DEVOPS_PAT` is a fallback (enterprise AI pattern).
 
 **Entra token refresh:** `token.ts` uses the refresh grant when the access token expires, using `AUTH_MICROSOFT_ENTRA_ID_SECRET`.
 

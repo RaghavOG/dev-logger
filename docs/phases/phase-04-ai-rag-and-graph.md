@@ -19,7 +19,7 @@
 
 ### Multi-LLM (`src/lib/ai/models.ts`, `src/lib/ai/client.ts`)
 
-- Registry supports `OPENAI_*`, `LITELLM_*`, and `LLM_*` env aliases (ai-cortex style)
+- Registry supports `OPENAI_*`, `LITELLM_*`, and `LLM_*` env aliases (enterprise AI style)
 - `GET /api/models` — list chat and embedding models for UI picker
 - Ask page model selector
 
@@ -63,7 +63,7 @@ Graph writes happen on entity create/update/delete in respective services, not i
 
 ## Why
 
-- **ai-cortex inspiration** — dual retrieval beats pure RAG for questions like "how many bugs did I close in Q2?"
+- **enterprise AI inspiration** — dual retrieval beats pure RAG for questions like "how many bugs did I close in Q2?"
 - **LiteLLM gateway** — one OpenAI SDK pointed at `LITELLM_BASE_URL` routes to gpt-4o-mini, gpt-5-nano, etc. without code changes
 - **Conversation persistence** — follow-ups ("tell me more about the second one") need prior turns in context
 - **Neo4j mirror** — exploration and future Cypher queries; Postgres remains rebuild source

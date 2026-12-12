@@ -41,11 +41,12 @@ export async function getWeeklyRecap(userId: string): Promise<WeeklyRecap> {
           updatedAt: { gte: weekStart },
         },
       }),
-      prisma.$queryRaw<Array<{ date: Date }>>`
-        SELECT DISTINCT date FROM "LogEntry"
-        WHERE "userId" = ${userId}
-        ORDER BY date DESC
-      `,
+      prisma.logEntry.findMany({
+        where: { userId },
+        distinct: ["date"],
+        select: { date: true },
+        orderBy: { date: "desc" },
+      }),
       prisma.workItem.findMany({
         where: {
           userId,

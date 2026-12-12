@@ -188,7 +188,7 @@ graph TD
 
 ## 6. Advanced Azure DevOps Context & Bug Intelligence
 
-* **Context & Inspiration**: Ported advanced entity extraction patterns and bug context models from `ai-cortex` into DevLogger's core PostgreSQL, Vector Embeddings, MCP Server, and UI layers.
+* **Context & Inspiration**: Ported advanced entity extraction patterns and bug context models from `enterprise AI` into DevLogger's core PostgreSQL, Vector Embeddings, MCP Server, and UI layers.
 * **What Was Built**:
   1. **Expanded Entity Schema (`prisma/schema.prisma`)**:
      - Added first-class fields to `WorkItem`: `reproSteps` (`Microsoft.VSTS.TCM.ReproSteps`), `acceptanceCriteria` (`Microsoft.VSTS.Common.AcceptanceCriteria`), `severity` (`Microsoft.VSTS.Common.Severity`), `assignedTo`, `createdBy`, `devOwner` (`Custom.DevOwner`), `qaOwner` (`Custom.QAOwner`), `boardColumn`, `parentId`, and `commentsJson`.
@@ -262,6 +262,24 @@ graph TD
      - Added unit & integration tests using Node's native test runner + `tsx` covering security helpers, RBAC, quota cycles, UTC date/appraisal ranges, AI client caching, and API error handling.
 * **Why Built This Way**:
   - Centralizing ownership checks (`ownership.ts`), URL sanitization (`url.ts`), UTC date formatting (`date.ts`), and quota-tracked embeddings (`embedTextWithQuota`) eliminates duplicated logic while ensuring consistent security and billing guarantees across REST APIs, background syncs, and MCP tools.
+
+---
+
+## 10. enterprise AI Feature Suite (Hybrid RRF, Incremental Sync, Compaction, Fallback Chain, Agentic RAG, Wiki/FLOW, Code Graph & Refine AI)
+
+* **Context**: Integrated the 8 high-leverage GenAI engineering capabilities from `deployments/doc.md` into DevLogger's Next.js + PostgreSQL + Neo4j + MCP stack.
+* **What Was Built**:
+  1. **Hybrid Search with Reciprocal Rank Fusion (`src/lib/similarity.ts`, `src/server/services/search.service.ts`)**: Added `lexicalBm25Score` + `rankHybridRrf(k=60)` fusing dense cosine similarity with BM25 lexical matching.
+  2. **Incremental Content-Hash Sync (`prisma/schema.prisma`, `src/server/services/sync/common.ts`)**: Added `WorkItem.contentHash`, `Repo.syncCursor`, and `SyncedFile` to skip unchanged entities/files and prune deleted paths.
+  3. **Chat Memory Compaction (`src/server/services/conversation.service.ts`)**: Added `Conversation.summary` & `compactedCount`, auto-summarizing older turns once uncompacted messages exceed 10.
+  4. **LLM Provider Fallback Chain & 60s Circuit Breaker (`src/lib/ai/models.ts`, `src/lib/ai/client.ts`)**: Ordered failover across OpenAI, AI Gateway, Groq, Gemini, and Ollama with per-provider 60s cooldowns.
+  5. **Agentic RAG SSE Loop (`src/server/services/agentic-rag.service.ts`, `src/app/api/query/stream/route.ts`, `src/components/ask-view.tsx`)**: Planner → Hybrid Search → Evaluator → Composer streamed over SSE with numbered citations.
+  6. **Repo Wiki & `FLOW.md` Generator (`src/server/services/wiki.service.ts`, `src/app/api/repos/[id]/wiki/route.ts`, `src/components/repo-detail.tsx`)**: Synthesizes Markdown wikis and Mermaid sequence/flow diagrams from repo activity.
+  7. **Code & Symbol Knowledge Graph + Blast Radius (`src/server/services/code-graph.service.ts`, `src/app/api/graph/blast-radius/route.ts`)**: Indexes TS/JS/Python/Java `File` & `Symbol` nodes and `DEPENDS_ON` edges in Neo4j for 1-3 hop impact analysis.
+  8. **Refine AI Workflow (`src/server/services/refine.service.ts`, `src/app/api/refine/route.ts`, `src/app/(app)/refine/page.tsx`, `src/components/refine-view.tsx`)**: Guided Idea → Questions → PRD + Blast Radius → Backlog → WorkItem creation flow.
+* **Why Built This Way**:
+  - Reuses DevLogger's existing PostgreSQL, Neo4j, and quota infrastructure without introducing heavy external services (Vespa/Temporal/Python microservices), keeping deployment single-app and Vercel/Docker friendly.
+
 
 
 

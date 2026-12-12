@@ -49,7 +49,7 @@ Each phase file follows the same structure:
 
 1. **What** — features and deliverables
 2. **How** — stack, key files, patterns
-3. **Why** — design rationale (often referencing ai-cortex)
+3. **Why** — design rationale (often referencing enterprise AI)
 4. **What next** — natural follow-ups from that phase
 5. **Left** — gaps known at the time of writing
 

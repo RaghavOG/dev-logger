@@ -16,7 +16,15 @@ import type {
 } from "@/types/api";
 import { StatusBadge, TagBadge, TypeBadge, AdoBadge, AdoStateBadge } from "@/components/badges";
 
-type Tab = "logs" | "work-items" | "notes";
+type Tab = "logs" | "work-items" | "notes" | "wiki";
+
+interface RepoDocDto {
+  id: string;
+  kind: "WIKI" | "FLOW";
+  title: string;
+  content: string;
+  updatedAt: string;
+}
 
 export function RepoDetail({ repoId }: { repoId: string }) {
   const router = useRouter();
@@ -67,6 +75,7 @@ export function RepoDetail({ repoId }: { repoId: string }) {
     { id: "logs", label: `Logs (${logs.length})` },
     { id: "work-items", label: `Work items (${items.length})` },
     { id: "notes", label: `Notes (${notes.length})` },
+    { id: "wiki", label: "Wiki & FLOW.md" },
   ];
 
   return (
@@ -134,6 +143,7 @@ export function RepoDetail({ repoId }: { repoId: string }) {
         {tab === "notes" && (
           <RepoNotes repoId={repoId} notes={notes} onChanged={refresh} />
         )}
+        {tab === "wiki" && <RepoWikiPanel repoId={repoId} />}
       </div>
     </div>
   );
@@ -448,6 +458,103 @@ function RepoNotes({
               ))}
             </div>
           )}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function RepoWikiPanel({ repoId }: { repoId: string }) {
+  const [docs, setDocs] = useState<RepoDocDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState<"WIKI" | "FLOW" | null>(null);
+  const [topic, setTopic] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDocs = useCallback(async () => {
+    try {
+      setDocs(await api<RepoDocDto[]>(`/api/repos/${repoId}/wiki`));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load docs");
+    } finally {
+      setLoading(false);
+    }
+  }, [repoId]);
+
+  useEffect(() => {
+    loadDocs();
+  }, [loadDocs]);
+
+  const generate = async (kind: "WIKI" | "FLOW") => {
+    setGenerating(kind);
+    setError(null);
+    try {
+      const created = await api<RepoDocDto>(`/api/repos/${repoId}/wiki`, {
+        method: "POST",
+        body: { kind, topic: topic.trim() || undefined },
+      });
+      setDocs((prev) => [created, ...prev]);
+      setTopic("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to generate document");
+    } finally {
+      setGenerating(null);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="card flex flex-wrap items-center gap-3 p-4">
+        <input
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+          placeholder="Optional focus topic (e.g. Auth flow, Token refresh, API pipeline)"
+          className="input flex-1 min-w-[220px]"
+        />
+        <button
+          onClick={() => generate("WIKI")}
+          disabled={generating !== null}
+          className="btn-primary text-xs"
+        >
+          {generating === "WIKI" ? "Generating Wiki…" : "Generate Repo Wiki"}
+        </button>
+        <button
+          onClick={() => generate("FLOW")}
+          disabled={generating !== null}
+          className="btn-ghost text-xs"
+        >
+          {generating === "FLOW" ? "Generating FLOW.md…" : "Generate FLOW.md"}
+        </button>
+      </div>
+
+      {error && <p className="text-xs text-red-400">{error}</p>}
+      {loading && <div className="skeleton h-32 rounded-xl" />}
+      {!loading && docs.length === 0 && (
+        <p className="text-sm text-muted">
+          No generated Wiki or FLOW.md documents yet. Click above to synthesize architecture docs from this repo&apos;s logs, notes, and work items.
+        </p>
+      )}
+
+      {docs.map((doc) => (
+        <article key={doc.id} className="card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-soft pb-2">
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-accent-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-accent">
+                {doc.kind}
+              </span>
+              <h3 className="text-sm font-semibold">{doc.title}</h3>
+            </div>
+            <a
+              href={`data:text/markdown;charset=utf-8,${encodeURIComponent(doc.content)}`}
+              download={`${doc.title.replace(/[^a-zA-Z0-9._-]+/g, "-")}.md`}
+              className="btn-ghost text-xs"
+            >
+              Download .md
+            </a>
+          </div>
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-4 font-mono text-xs leading-relaxed text-foreground">
+            {doc.content}
+          </pre>
         </article>
       ))}
     </div>

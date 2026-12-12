@@ -37,6 +37,7 @@ export function AskView() {
   const [models, setModels] = useState<ModelsResponseDto | null>(null);
   const [repos, setRepos] = useState<RepoDto[]>([]);
   const [busy, setBusy] = useState(false);
+  const [agentStage, setAgentStage] = useState<string | null>(null);
   const [loadingConv, setLoadingConv] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -119,17 +120,58 @@ export function AskView() {
     };
     setMessages((prev) => [...prev, optimisticUser]);
     setBusy(true);
+    setAgentStage("Planning hybrid search...");
 
     try {
-      const result = await api<QueryResultDto>("/api/query", {
+      const response = await fetch("/api/query/stream", {
         method: "POST",
-        body: {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           question,
           conversationId: currentConvId ?? undefined,
           repoId: repoId || undefined,
           chatModelId: chatModelId || undefined,
-        },
+        }),
       });
+
+      if (!response.ok || !response.body) {
+        throw new Error(`Stream request failed (${response.status})`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalResult: QueryResultDto | null = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() ?? "";
+
+        for (const frame of frames) {
+          const eventLine = frame.split("\n").find((l) => l.startsWith("event:"));
+          const dataLine = frame.split("\n").find((l) => l.startsWith("data:"));
+          if (!eventLine || !dataLine) continue;
+          const eventName = eventLine.slice(6).trim();
+          const payload = JSON.parse(dataLine.slice(5).trim());
+
+          if (eventName === "progress" && payload.message) {
+            setAgentStage(payload.message);
+          } else if (eventName === "done") {
+            finalResult = payload as QueryResultDto;
+          } else if (eventName === "error") {
+            throw new Error(payload.error || "Agentic RAG error");
+          }
+        }
+      }
+
+      if (!finalResult) {
+        throw new Error("Stream ended without a final response");
+      }
+
+      const result = finalResult;
 
       setActiveId(result.conversationId);
       activeIdRef.current = result.conversationId;
@@ -167,6 +209,7 @@ export function AskView() {
       ]);
     } finally {
       setBusy(false);
+      setAgentStage(null);
       textareaRef.current?.focus();
     }
   };
@@ -332,6 +375,12 @@ export function AskView() {
               ))}
             </select>
           </div>
+          {agentStage && (
+            <div className="mb-2 flex items-center gap-2 text-xs text-accent">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+              <span>{agentStage}</span>
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <textarea
               ref={textareaRef}

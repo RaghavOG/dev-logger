@@ -38,14 +38,13 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
         include: { repo: { select: { name: true } } },
         omit: { embedding: true },
       }),
-      prisma.$queryRaw<Array<{ date: Date; count: bigint }>>`
-        SELECT date, COUNT(*)::bigint as count
-        FROM "LogEntry"
-        WHERE "userId" = ${userId} AND date >= ${since}
-        GROUP BY date
-        ORDER BY date DESC
-        LIMIT 365
-      `,
+      prisma.logEntry.groupBy({
+        by: ["date"],
+        where: { userId, date: { gte: since } },
+        _count: true,
+        orderBy: { date: "desc" },
+        take: 365,
+      }),
       prisma.logEntry.groupBy({
         by: ["repoId"],
         where: { userId, repoId: { not: null } },
@@ -87,7 +86,7 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
     })),
     activityByDay: dailyCounts.map((d) => ({
       date: formatUtcDate(d.date),
-      count: Number(d.count),
+      count: typeof d._count === "number" ? d._count : 0,
     })),
     topRepos: repoCounts
       .sort((a, b) => b._count - a._count)

@@ -3,7 +3,7 @@
 DevLogger is a personal developer work journal with a knowledge graph and an
 AI query layer. This folder documents everything: what it does, how it is
 built (frontend and backend), and — importantly — *why* it is built this way,
-including the reference patterns taken from the `ai-cortex` project.
+including the reference patterns taken from the `enterprise AI` project.
 
 > **MANDATORY DOCUMENTATION RULE FOR ALL AGENTS & DEVELOPERS:**
 > Whenever you build, ship, or modify ANY feature, you MUST immediately document:

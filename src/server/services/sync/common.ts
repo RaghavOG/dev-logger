@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { embedTextWithQuota } from "@/server/services/quota.service";
 import { syncRepo, syncWorkItem } from "@/server/services/graph.service";
@@ -99,13 +100,6 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
     },
   });
 
-  const contentChanged =
-    !existing ||
-    existing.title !== input.title ||
-    (existing.description ?? "") !== (input.description ?? "") ||
-    (existing.acceptanceCriteria ?? "") !== (input.acceptanceCriteria ?? "") ||
-    (existing.reproSteps ?? "") !== (input.reproSteps ?? "");
-
   const richTextToEmbed = [
     input.title,
     input.description ? `Description:\n${input.description}` : "",
@@ -117,6 +111,16 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
       ? `Comments:\n${input.commentsJson.map((c: any) => `[${c.author}]: ${c.text}`).join("\n")}`
       : "",
   ].filter(Boolean).join("\n\n");
+
+  const newContentHash = crypto
+    .createHash("sha256")
+    .update(richTextToEmbed)
+    .digest("hex");
+
+  const contentChanged =
+    !existing ||
+    existing.contentHash !== newContentHash ||
+    existing.embedding.length === 0;
 
   let embedding: number[] | undefined;
   if (contentChanged) {
@@ -136,6 +140,7 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
     url: input.url ?? null,
     type: input.type,
     status: input.status,
+    contentHash: newContentHash,
     repoId: input.repoId ?? existing?.repoId ?? null,
     projectName: input.projectName ?? existing?.projectName ?? null,
     adoState: input.adoState ?? existing?.adoState ?? null,
@@ -184,6 +189,83 @@ export async function upsertSyncedWorkItem(input: SyncedWorkItemInput) {
   });
 
   return item;
+}
+
+/**
+ * Incremental content-hash sync for repository files:
+ * - Skips unchanged files (matching SHA-256 contentHash)
+ * - Upserts new or modified files
+ * - Removes deleted/renamed paths that are no longer present in the snapshot
+ * - Updates Repo.syncCursor and Repo.lastSyncedAt
+ */
+export async function syncRepoFilesIncremental(options: {
+  repoId: string;
+  commitSha?: string;
+  files: Array<{ path: string; content: string; language?: string }>;
+}) {
+  const { repoId, commitSha, files } = options;
+  const existing = await prisma.syncedFile.findMany({
+    where: { repoId },
+    select: { id: true, path: true, contentHash: true },
+  });
+  const existingByPath = new Map(existing.map((f) => [f.path, f]));
+  const incomingPaths = new Set<string>();
+
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const file of files) {
+    incomingPaths.add(file.path);
+    const hash = crypto.createHash("sha256").update(file.content).digest("hex");
+    const prev = existingByPath.get(file.path);
+
+    if (prev && prev.contentHash === hash) {
+      skipped++;
+      continue;
+    }
+
+    await prisma.syncedFile.upsert({
+      where: { repoId_path: { repoId, path: file.path } },
+      create: {
+        repoId,
+        path: file.path,
+        contentHash: hash,
+        language: file.language ?? null,
+        lastCommitSha: commitSha ?? null,
+      },
+      update: {
+        contentHash: hash,
+        language: file.language ?? null,
+        lastCommitSha: commitSha ?? null,
+      },
+    });
+
+    if (prev) updated++;
+    else added++;
+  }
+
+  const stalePaths = existing
+    .filter((f) => !incomingPaths.has(f.path))
+    .map((f) => f.path);
+
+  let deleted = 0;
+  if (stalePaths.length > 0) {
+    const res = await prisma.syncedFile.deleteMany({
+      where: { repoId, path: { in: stalePaths } },
+    });
+    deleted = res.count;
+  }
+
+  await prisma.repo.update({
+    where: { id: repoId },
+    data: {
+      ...(commitSha ? { syncCursor: commitSha } : {}),
+      lastSyncedAt: new Date(),
+    },
+  });
+
+  return { added, updated, skipped, deleted, stalePaths };
 }
 
 /** Strip HTML tags (ADO descriptions are HTML) down to readable text. */

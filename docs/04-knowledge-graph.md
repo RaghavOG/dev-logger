@@ -7,7 +7,7 @@ driver plumbing in `src/lib/neo4j.ts`.
 
 Every node carries a `userId` property for scoping, and an `id` equal to the
 Postgres cuid of the mirrored row — this is the *stable id* strategy borrowed
-from ai-cortex's `neo4j_writer.py` (their ids look like `{repo}::{path}`;
+from enterprise AI `neo4j_writer.py` (their ids look like `{repo}::{path}`;
 ours are simply the relational primary keys, plus `{userId}::tag::{name}`
 for tags which have no Postgres table).
 
@@ -63,7 +63,7 @@ and reshapes it into `{ nodes: [{id, label, name}], links: [{source,
 target, type}] }` — exactly the format `react-force-graph-2d` consumes.
 Nodes are deduplicated in a `Map`, links in a `Set` keyed
 `source|type|target`. For a personal graph (hundreds to low thousands of
-nodes) a full fetch is simpler and fast enough; pagination (ai-cortex's
+nodes) a full fetch is simpler and fast enough; pagination (enterprise AI
 edge-first `GET /graph` pattern) is the known upgrade path if it grows.
 
 ## Visualization

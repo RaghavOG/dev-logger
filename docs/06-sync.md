@@ -3,7 +3,7 @@
 Module: `src/server/services/sync/`. Triggered by `POST /api/sync`
 (the "Import from GitHub / Azure DevOps" button on the Repos page).
 
-This mirrors ai-cortex's source-connector idea at personal scale: use the
+This mirrors enterprise AI source-connector idea at personal scale: use the
 OAuth token the user already granted at sign-in to pull their repos and the
 work assigned to them, and store that context where the RAG layer and the
 knowledge graph can use it.

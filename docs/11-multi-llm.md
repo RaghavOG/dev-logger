@@ -26,7 +26,7 @@ Code lives in `src/lib/ai/models.ts` (registry) and `src/lib/ai/client.ts`
 `getDefaultProvider()` picks the first available pair, in order:
 
 1. `OPENAI_API_KEY` + `OPENAI_BASE_URL`
-2. `LITELLM_API_KEY` + `LITELLM_BASE_URL` (ai-cortex convention)
+2. `LITELLM_API_KEY` + `LITELLM_BASE_URL` (enterprise AI convention)
 3. `LLM_API_KEY` + `LLM_BASE_URL` (rca-chat-backend convention)
 
 This lets you copy env vars from either project without renaming.
@@ -48,7 +48,7 @@ LLM_DEFAULT_CHAT_MODEL="fast"
 Each entry can override `baseUrl` and `apiKey` per model (useful when
 different models route through different gateways).
 
-### 2. Named aliases (ai-cortex / rca-chat-backend)
+### 2. Named aliases (enterprise AI / rca-chat-backend)
 
 ```env
 LLM_MODEL_MEDIUM="gpt-4o-mini"

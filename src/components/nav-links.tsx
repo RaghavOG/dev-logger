@@ -49,6 +49,11 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M12 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" fill="currentColor" stroke="none" />
     </svg>
   ),
+  "/refine": (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
+      <path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3z" strokeLinejoin="round" />
+    </svg>
+  ),
   "/graph": (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
       <circle cx="6" cy="6" r="2.5" />
@@ -98,6 +103,7 @@ const BASE_LINKS = [
   { href: "/appraisal", label: "Appraisal Packet" },
   { href: "/search", label: "Search" },
   { href: "/ask", label: "Ask" },
+  { href: "/refine", label: "Refine AI", badge: "New" },
   { href: "/graph", label: "Graph" },
   { href: "/mcp", label: "MCP Server", badge: "AI" },
   { href: "/settings", label: "Settings" },

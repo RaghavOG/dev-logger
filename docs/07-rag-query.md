@@ -3,7 +3,7 @@
 Module: `src/server/services/query.service.ts`, exposed at `POST /api/query`
 with `{ question, repoId? }`.
 
-The design follows ai-cortex's **dual retrieval** insight (their Q&A agent
+The design follows enterprise AI **dual retrieval** insight (their Q&A agent
 combines Cypher graph queries with semantic search): pure vector search is
 bad at aggregates ("how many bugs did I fix?") and pure structured data is
 bad at fuzzy recall ("did I fix something like this before?"). So the prompt
@@ -80,7 +80,7 @@ One OpenAI SDK client for both chat and embeddings:
 ## Future directions
 
 - **Cypher tool-use**: let the model issue read-only graph queries
-  (ai-cortex allowlists `MATCH`/`CALL`) for multi-hop questions like
+  (enterprise AI allowlists `MATCH`/`CALL`) for multi-hop questions like
   "which bugs touched the same repo as story X".
 - **Conversation memory**: the endpoint is stateless per question today;
   passing recent turns would enable follow-ups.

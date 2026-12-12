@@ -66,7 +66,7 @@ export async function runSync(userId: string): Promise<SyncReport[]> {
     }
   }
 
-  // PAT fallback for ADO when OAuth is unavailable (ai-cortex style)
+  // PAT fallback for ADO when OAuth is unavailable (enterprise AI style)
   if (
     env.AZURE_DEVOPS_ORG &&
     env.AZURE_DEVOPS_PAT &&

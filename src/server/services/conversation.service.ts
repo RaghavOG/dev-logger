@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { chatCompletion } from "@/lib/ai/client";
 import { assertRepoOwnedByUser } from "@/server/ownership";
+import { recordLlmUsage } from "@/server/services/quota.service";
 import {
   answerQuestion,
   querySchema,
@@ -102,9 +104,94 @@ export async function deleteConversation(userId: string, id: string) {
   return true;
 }
 
+const COMPACT_THRESHOLD = 10;
+const VERBATIM_RECENT_COUNT = 6;
+
 /**
- * Send a message in a conversation: persist the user turn, run RAG with
- * prior turns as chat history, persist the assistant reply.
+ * Compact older conversation turns into a rolling summary once uncompacted
+ * messages exceed COMPACT_THRESHOLD, keeping recent turns verbatim.
+ */
+export async function compactConversationIfNeeded(
+  userId: string,
+  conversation: {
+    id: string;
+    summary: string | null;
+    compactedCount: number;
+    chatModelId: string | null;
+  },
+  allMessages: Array<{ role: "USER" | "ASSISTANT"; content: string }>
+): Promise<{
+  summary: string | null;
+  recentHistory: Array<{ role: "user" | "assistant"; content: string }>;
+}> {
+  const uncompactedCount = allMessages.length - conversation.compactedCount;
+  if (uncompactedCount <= COMPACT_THRESHOLD) {
+    const recent = allMessages.slice(Math.max(0, allMessages.length - 12));
+    return {
+      summary: conversation.summary,
+      recentHistory: recent.map((m) => ({
+        role: m.role === "USER" ? "user" : "assistant",
+        content: m.content,
+      })),
+    };
+  }
+
+  const cutoff = allMessages.length - VERBATIM_RECENT_COUNT;
+  const toCompact = allMessages.slice(conversation.compactedCount, cutoff);
+  const recent = allMessages.slice(cutoff);
+
+  let nextSummary = conversation.summary;
+  if (toCompact.length > 0) {
+    const transcript = toCompact
+      .map((m) => `${m.role === "USER" ? "User" : "Assistant"}: ${m.content.slice(0, 800)}`)
+      .join("\n\n");
+    try {
+      const start = Date.now();
+      const res = await chatCompletion(
+        [
+          {
+            role: "system",
+            content:
+              "Summarize the conversation turns concisely, preserving key technical decisions, repo names, ticket IDs, and open questions.",
+          },
+          {
+            role: "user",
+            content: `${conversation.summary ? `Existing summary:\n${conversation.summary}\n\n` : ""}New turns to fold in:\n${transcript}`,
+          },
+        ],
+        { modelId: conversation.chatModelId ?? undefined, temperature: 0.2 }
+      );
+      nextSummary = res.content.trim() || nextSummary;
+      await prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { summary: nextSummary, compactedCount: cutoff },
+      });
+      await recordLlmUsage(userId, {
+        model: res.model,
+        endpoint: "CHAT_COMPACT",
+        promptTokens: res.promptTokens,
+        completionTokens: res.completionTokens,
+        totalTokens: res.totalTokens,
+        latencyMs: Date.now() - start,
+        status: "SUCCESS",
+      });
+    } catch (err) {
+      console.warn("[chat-compact] failed to compact conversation:", err);
+    }
+  }
+
+  return {
+    summary: nextSummary,
+    recentHistory: recent.map((m) => ({
+      role: m.role === "USER" ? "user" : "assistant",
+      content: m.content,
+    })),
+  };
+}
+
+/**
+ * Send a message in a conversation: persist the user turn, compact older turns if needed,
+ * run RAG with prior turns as chat history, and persist the assistant reply.
  */
 export async function sendMessage(
   userId: string,
@@ -130,13 +217,21 @@ export async function sendMessage(
   const priorMessages = await prisma.chatMessage.findMany({
     where: { conversationId: conversationId! },
     orderBy: { createdAt: "asc" },
-    take: 20,
+    select: { role: true, content: true },
   });
 
-  const history = priorMessages.map((m) => ({
-    role: m.role === "USER" ? ("user" as const) : ("assistant" as const),
-    content: m.content,
-  }));
+  const { summary, recentHistory } = await compactConversationIfNeeded(
+    userId,
+    conversation,
+    priorMessages
+  );
+
+  const history: Array<{ role: "user" | "assistant"; content: string }> = [
+    ...(summary
+      ? [{ role: "assistant" as const, content: `[Compacted conversation summary]\n${summary}` }]
+      : []),
+    ...recentHistory,
+  ];
 
   const userMessage = await prisma.chatMessage.create({
     data: {

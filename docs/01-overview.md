@@ -39,13 +39,13 @@ Repos page → open a repo → three tabs: **Logs** (everything you did there),
 Ask page → type a question, optionally scoped to one repo → answer with the
 log entries / notes / stories it was based on.
 
-## Inspiration: ai-cortex
+## Inspiration: enterprise AI
 
-The architecture deliberately borrows proven patterns from the `ai-cortex`
-project (an enterprise "AI cortex" that syncs sources into a search index and
+The architecture deliberately borrows proven patterns from the `enterprise AI`
+project (an enterprise "enterprise AI" that syncs sources into a search index and
 builds Neo4j knowledge graphs):
 
-| ai-cortex pattern | DevLogger adaptation |
+| enterprise AI pattern | DevLogger adaptation |
 | --- | --- |
 | Postgres for records + Neo4j for graph | Same split; Postgres is source of truth |
 | Idempotent `MERGE` graph writers with stable ids | `graph.service.ts` mirrors every entity with `MERGE` on `id` |

@@ -32,7 +32,7 @@ src/
 ## Why
 
 - **Next.js App Router** — server components for auth-gated layouts, client components only where interactivity is needed; deploys cleanly to Vercel.
-- **Service layer** — mirrors ai-cortex's separation of connectors, storage, and query agents; makes RAG and sync testable without HTTP.
+- **Service layer** — mirrors enterprise AI separation of connectors, storage, and query agents; makes RAG and sync testable without HTTP.
 - **Postgres first** — personal journal data must never depend on Neo4j or an LLM being up (see `docs/10-decisions.md` D1).
 - **Document as we build** — the `docs/` folder captures *why*, not just *what*, so future you (or a teammate) can extend without re-reading every file.
 

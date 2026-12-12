@@ -4,7 +4,7 @@ import { z } from "zod";
  * Central, validated view of every environment variable the app uses.
  * Optional integrations degrade gracefully when unset.
  *
- * LLM naming follows ai-cortex conventions:
+ * LLM naming follows enterprise AI conventions:
  *   LITELLM_* / LLM_* aliases are accepted alongside OPENAI_*.
  */
 const emptyToUndefined = z.literal("").transform(() => undefined);
@@ -23,7 +23,7 @@ const envSchema = z.object({
   AUTH_MICROSOFT_ENTRA_ID_ISSUER: optionalString,
 
   AZURE_DEVOPS_ORG: optionalString,
-  /** Fallback PAT when OAuth token is unavailable (ai-cortex style) */
+  /** Fallback PAT when OAuth token is unavailable (enterprise AI style) */
   AZURE_DEVOPS_PAT: optionalString,
 
   NEO4J_URI: optionalString,
@@ -36,7 +36,7 @@ const envSchema = z.object({
   OPENAI_CHAT_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
 
-  // --- ai-cortex / rca-chat-backend aliases ---
+  // --- enterprise AI / rca-chat-backend aliases ---
   LITELLM_API_KEY: optionalString,
   LITELLM_BASE_URL: optionalUrl,
   LLM_API_KEY: optionalString,
@@ -45,11 +45,16 @@ const envSchema = z.object({
   LLM_MODEL_MEDIUM: optionalString,
   LLM_MODEL_EMBEDDING: optionalString,
 
-  // --- Multi-model registry (JSON arrays of { id, label, model, baseUrl?, apiKey? }) ---
+  // --- Multi-model registry & Fallback Providers ---
   LLM_CHAT_MODELS: optionalString,
   LLM_EMBEDDING_MODELS: optionalString,
   LLM_DEFAULT_CHAT_MODEL: optionalString,
   LLM_DEFAULT_EMBEDDING_MODEL: optionalString,
+  GROQ_API_KEY: optionalString,
+  GEMINI_API_KEY: optionalString,
+  ANTHROPIC_API_KEY: optionalString,
+  OLLAMA_BASE_URL: optionalUrl,
+  OLLAMA_MODEL: optionalString,
 });
 
 export const env = envSchema.parse(process.env);

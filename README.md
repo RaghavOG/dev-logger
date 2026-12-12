@@ -29,7 +29,7 @@ fix a bug like this?"*.
 - **Dashboard** — activity charts, recent logs, repo stats, work-item breakdown.
 - **Search** — semantic search across logs, notes, and work items.
 - **Settings** — integration status, model list, export logs as Markdown/JSON.
-- **Multi-LLM** — switch chat models in Ask (LiteLLM / OpenAI-compatible); named aliases from ai-cortex.
+- **Multi-LLM** — switch chat models in Ask (LiteLLM / OpenAI-compatible); named aliases from enterprise AI.
 
 ## Stack
 

@@ -2,12 +2,42 @@ import crypto from "crypto";
 import OpenAI from "openai";
 import {
   getDefaultProvider,
-  resolveChatModel,
+  getChatFallbackChain,
   resolveEmbeddingModel,
   type ModelProfile,
 } from "@/lib/ai/models";
 
 const clientCache = new Map<string, OpenAI>();
+const circuitCooldowns = new Map<string, number>();
+export const CIRCUIT_COOLDOWN_MS = 60_000;
+
+export function providerCircuitKey(profile: ModelProfile): string {
+  const provider = getDefaultProvider();
+  const baseUrl = profile.baseUrl ?? provider?.baseUrl ?? "default";
+  return `${baseUrl}::${profile.model}`;
+}
+
+export function isCircuitOpen(key: string, now: number = Date.now()): boolean {
+  const trippedAt = circuitCooldowns.get(key);
+  if (trippedAt === undefined) return false;
+  if (now - trippedAt >= CIRCUIT_COOLDOWN_MS) {
+    circuitCooldowns.delete(key);
+    return false;
+  }
+  return true;
+}
+
+export function tripCircuit(key: string, now: number = Date.now()): void {
+  circuitCooldowns.set(key, now);
+}
+
+export function resetCircuit(key?: string): void {
+  if (key) {
+    circuitCooldowns.delete(key);
+  } else {
+    circuitCooldowns.clear();
+  }
+}
 
 function cacheKey(profile: ModelProfile): string {
   const provider = getDefaultProvider();
@@ -108,41 +138,56 @@ export async function chatCompletion(
   messages: { role: "system" | "user" | "assistant"; content: string }[],
   options: ChatOptions = {}
 ): Promise<ChatResponse> {
-  const profile = resolveChatModel(options.modelId);
-  if (!profile) {
+  const chain = getChatFallbackChain(options.modelId);
+  if (chain.length === 0) {
     throw new Error(
-      "No chat model configured. Set OPENAI_API_KEY in .env and ensure OPENAI_CHAT_MODEL is set to a light model like gpt-4o-mini."
+      "No chat model configured. Set OPENAI_API_KEY (or GROQ_API_KEY / GEMINI_API_KEY / OLLAMA_BASE_URL) in .env."
     );
   }
 
-  const client = getClientForProfile(profile);
-  if (!client) {
-    throw new Error("Direct OpenAI API key (OPENAI_API_KEY) is missing in .env.");
+  // Prefer providers whose circuit breaker is closed; if all are open, try the chain anyway as last resort
+  const closed = chain.filter((p) => !isCircuitOpen(providerCircuitKey(p)));
+  const candidates = closed.length > 0 ? closed : chain;
+
+  let lastError: unknown = null;
+  for (const profile of candidates) {
+    const client = getClientForProfile(profile);
+    if (!client) continue;
+
+    const circuitKey = providerCircuitKey(profile);
+    const requestPayload: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
+      model: profile.model,
+      messages,
+      ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
+    };
+
+    try {
+      const response = await client.chat.completions.create(requestPayload);
+      resetCircuit(circuitKey);
+
+      const promptTokens = response.usage?.prompt_tokens ?? 0;
+      const completionTokens = response.usage?.completion_tokens ?? 0;
+      const totalTokens = response.usage?.total_tokens ?? promptTokens + completionTokens;
+
+      return {
+        content: response.choices[0]?.message?.content ?? "",
+        model: profile.model,
+        modelId: profile.id,
+        promptTokens,
+        completionTokens,
+        totalTokens,
+      };
+    } catch (error) {
+      lastError = error;
+      tripCircuit(circuitKey);
+      console.warn(
+        `[ai] chatCompletion failed on ${profile.id} (${profile.model}); tripping 60s circuit:`,
+        error instanceof Error ? error.message : error
+      );
+    }
   }
 
-  // Build parameters safely for direct OpenAI API
-  const requestPayload: any = {
-    model: profile.model,
-    messages,
-  };
-
-  // Only pass temperature when specified or default to 0.7 to support standard & reasoning models
-  if (options.temperature !== undefined) {
-    requestPayload.temperature = options.temperature;
-  }
-
-  const response = await client.chat.completions.create(requestPayload);
-
-  const promptTokens = response.usage?.prompt_tokens ?? 0;
-  const completionTokens = response.usage?.completion_tokens ?? 0;
-  const totalTokens = response.usage?.total_tokens ?? promptTokens + completionTokens;
-
-  return {
-    content: response.choices[0]?.message?.content ?? "",
-    model: profile.model,
-    modelId: profile.id,
-    promptTokens,
-    completionTokens,
-    totalTokens,
-  };
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All configured LLM providers failed or are in cooldown.");
 }

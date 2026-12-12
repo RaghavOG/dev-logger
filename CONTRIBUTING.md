@@ -105,7 +105,7 @@ validation at build time.
 | `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` | Graph page |
 | `OPENAI_API_KEY` + `OPENAI_CHAT_MODEL` | Ask (RAG) + embeddings |
 | `OPENAI_BASE_URL` + `LITELLM_API_KEY` | LiteLLM / corporate AI gateway |
-| `LLM_*` aliases | Same as ai-cortex env naming (see `.env.example`) |
+| `LLM_*` aliases | Same as enterprise AI env naming (see `.env.example`) |
 
 Check what's configured at runtime: **Settings** page or `GET /api/health`.
 
